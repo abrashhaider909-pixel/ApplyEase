@@ -196,6 +196,22 @@ begin
     exception when duplicate_object then null;
     end;
     begin
+      alter publication supabase_realtime add table public.application_types;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.signature_assets;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.stamp_assets;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.profiles;
+    exception when duplicate_object then null;
+    end;
+    begin
       alter publication supabase_realtime add table public.notifications;
     exception when duplicate_object then null;
     end;

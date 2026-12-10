@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Application, SignatureAsset, StampAsset, UploadedDocument } from '../../types';
-import { useApplyEaseStore } from '../../lib/store';
+import { useApplyEaseStore, isCloudConfigured } from '../../lib/store';
 import { StatusBadge } from '../common/StatusBadge';
 import { DocumentPreview } from '../common/DocumentPreview';
 import { buildIssuedDocumentPdf } from '../../lib/issuedDocument';
@@ -52,7 +52,8 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
     stamps,
     applicationTypes,
     processStageDecision,
-    reviewDocument
+    reviewDocument,
+    resyncCloud
   } = useApplyEaseStore();
 
   const currentStage = application.stageInstances[application.currentStageIndex];
@@ -90,6 +91,28 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
   // Selected signature & stamp objects
   const activeSignature = signatures.find((s) => s.id === selectedSignatureId);
   const activeStamp = stamps.find((st) => st.id === selectedStampId);
+
+  useEffect(() => {
+    if (mySignatures.length > 0 && !mySignatures.some((s) => s.id === selectedSignatureId)) {
+      setSelectedSignatureId(mySignatures[0].id);
+    } else if (mySignatures.length === 0 && selectedSignatureId) {
+      setSelectedSignatureId('');
+    }
+  }, [mySignatures, selectedSignatureId]);
+
+  useEffect(() => {
+    if (myStamps.length > 0 && !myStamps.some((st) => st.id === selectedStampId)) {
+      setSelectedStampId(myStamps[0].id);
+    } else if (myStamps.length === 0 && selectedStampId) {
+      setSelectedStampId('');
+    }
+  }, [myStamps, selectedStampId]);
+
+  useEffect(() => {
+    if (showSignModal && isCloudConfigured() && (mySignatures.length === 0 || myStamps.length === 0)) {
+      void resyncCloud();
+    }
+  }, [showSignModal]);
 
   const handleApprove = async (withSignature = false) => {
     setIsProcessing(true);

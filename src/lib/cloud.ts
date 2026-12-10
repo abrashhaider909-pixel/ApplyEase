@@ -470,7 +470,9 @@ export const cloud = {
   deleteApplicationType: (id: string) => deleteRow('application_types', id),
 
   pushSignature: (sig: SignatureAsset) => upsertMany('signature_assets', [mapSignature.toRow(sig)]),
+  deleteSignature: (id: string) => deleteRow('signature_assets', id),
   pushStamp: (stamp: StampAsset) => upsertMany('stamp_assets', [mapStamp.toRow(stamp)]),
+  deleteStamp: (id: string) => deleteRow('stamp_assets', id),
 
   pushAuditLog: (log: AuditLog) => upsertMany('audit_logs', [mapAuditLog.toRow(log)]),
 
@@ -569,6 +571,8 @@ export function subscribeToChanges(onChange: () => void): (() => void) | null {
     const channels = [
       makeChannel('applications', 'applications'),
       makeChannel('application-types', 'application_types'),
+      makeChannel('signatures', 'signature_assets'),
+      makeChannel('stamps', 'stamp_assets'),
       makeChannel('notifications', 'notifications'),
       makeChannel('profiles', 'profiles'),
       makeChannel('audit-logs', 'audit_logs')

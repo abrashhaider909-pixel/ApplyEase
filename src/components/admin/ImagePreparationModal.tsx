@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { processTransparentAsset, ProcessImageOptions } from '../../lib/imageProcessor';
 import { DEPARTMENTS } from '../../lib/constants';
+import { useApplyEaseStore } from '../../lib/store';
+import { isSigningTitle } from '../../lib/access';
 import { SignatureAsset, StampAsset } from '../../types';
 import {
   Upload,
@@ -37,13 +39,19 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
   onSaveAsset,
   initialType = 'signature'
 }) => {
-  if (!isOpen) return null;
+  const { users } = useApplyEaseStore();
+  const staffUsers = users.filter((u) => u.role === 'staff' && u.active !== false);
+  const departmentOptions = Array.from(
+    new Set([...DEPARTMENTS, ...users.map((u) => u.department).filter(Boolean)])
+  );
 
   const [assetType, setAssetType] = useState<'signature' | 'stamp'>(initialType);
+  const [selectedStaffId, setSelectedStaffId] = useState('');
   const [assetName, setAssetName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerRole, setOwnerRole] = useState('');
-  const [department, setDepartment] = useState('Computer Science & Engineering');
+  const [department, setDepartment] = useState(DEPARTMENTS[0]);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   // Original and processed image data
   const [originalDataUrl, setOriginalDataUrl] = useState<string>('');
@@ -61,6 +69,30 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
   const [opacity, setOpacity] = useState(0.95);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setAssetType(initialType);
+      setValidationError(null);
+    }
+  }, [isOpen, initialType]);
+
+  if (!isOpen) return null;
+
+  const handleSelectStaff = (staffId: string) => {
+    setSelectedStaffId(staffId);
+    setValidationError(null);
+    const staff = staffUsers.find((u) => u.id === staffId);
+    if (!staff) return;
+    setOwnerName(staff.name);
+    setOwnerRole(staff.designation || '');
+    if (staff.department) {
+      setDepartment(staff.department);
+    }
+    if (!assetName.trim()) {
+      setAssetName(`${staff.name}'s Signature`);
+    }
+  };
 
   // Run processing whenever options change
   const applyProcessing = async (sourceUrl: string) => {
@@ -97,22 +129,30 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
   };
 
   const handleSave = () => {
+    setValidationError(null);
     if (!processedDataUrl) {
-      alert('Please upload an image asset first.');
+      setValidationError('Please upload an image asset first.');
       return;
     }
     if (!assetName.trim()) {
-      alert('Please provide a name for this asset.');
+      setValidationError('Please provide an asset name.');
       return;
     }
+    if (assetType === 'signature' && (!ownerName.trim() || !ownerRole.trim())) {
+      setValidationError('Please select a staff officer or enter both Signatory Name and Official Role / Title.');
+      return;
+    }
+
+    const compactOriginalUrl =
+      originalDataUrl && originalDataUrl.length < 200_000 ? originalDataUrl : processedDataUrl;
 
     onSaveAsset({
       name: assetName.trim(),
       type: assetType,
       imageUrl: processedDataUrl,
-      originalImageUrl: originalDataUrl,
-      ownerName: assetType === 'signature' ? ownerName.trim() || 'Authorized Officer' : undefined,
-      ownerRole: assetType === 'signature' ? ownerRole.trim() || 'Staff Authority' : undefined,
+      originalImageUrl: compactOriginalUrl,
+      ownerName: assetType === 'signature' ? ownerName.trim() : undefined,
+      ownerRole: assetType === 'signature' ? ownerRole.trim() : undefined,
       department,
       opacity
     });
@@ -188,33 +228,65 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
               />
             </div>
 
-            {/* If Signature: Owner & Role */}
+            {/* If Signature: Staff Link + Owner & Role */}
             {assetType === 'signature' && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-800 block">
-                    Signatory Name:
+                    Link to Staff / Officer Account:
                   </label>
-                  <input
-                    type="text"
-                    placeholder="Prof. Eleanor Wright"
-                    value={ownerName}
-                    onChange={(e) => setOwnerName(e.target.value)}
+                  <select
+                    value={selectedStaffId}
+                    onChange={(e) => handleSelectStaff(e.target.value)}
                     className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-                  />
+                  >
+                    <option value="">-- Select staff account to auto-fill --</option>
+                    {staffUsers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({u.designation || 'Staff'}) — {u.department}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-800 block">
-                    Official Role / Title:
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Head of Department"
-                    value={ownerRole}
-                    onChange={(e) => setOwnerRole(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-                  />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-800 block">
+                      Signatory Name:
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Prof. Eleanor Wright"
+                      value={ownerName}
+                      onChange={(e) => {
+                        setOwnerName(e.target.value);
+                        setValidationError(null);
+                      }}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-800 block">
+                      Official Role / Title:
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Head of Department / Warden"
+                      value={ownerRole}
+                      onChange={(e) => {
+                        setOwnerRole(e.target.value);
+                        setValidationError(null);
+                      }}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
                 </div>
+
+                {ownerRole.trim() && !isSigningTitle(ownerRole) && (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 leading-relaxed">
+                    <strong>Note:</strong> "{ownerRole}" is not a signing title (faculty/reviewers cannot apply seals). Only signing officers such as Head of Department, Warden, Dean, Director, Registrar, or Senior Accounts Officer can apply signatures.
+                  </p>
+                )}
               </div>
             )}
 
@@ -228,7 +300,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                 onChange={(e) => setDepartment(e.target.value)}
                 className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
               >
-                {DEPARTMENTS.map(d => (
+                {departmentOptions.map(d => (
                   <option key={d} value={d}>{d}</option>
                 ))}
               </select>
@@ -433,6 +505,12 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
             </div>
           </div>
         </div>
+
+        {validationError && (
+          <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 font-medium">
+            {validationError}
+          </div>
+        )}
 
         {/* Footer Actions */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">

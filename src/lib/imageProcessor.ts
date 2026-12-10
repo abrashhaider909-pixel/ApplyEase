@@ -87,18 +87,23 @@ export async function processTransparentAsset(
   options: ProcessImageOptions
 ): Promise<{ processedDataUrl: string; bounds: { width: number; height: number } }> {
   const img = await loadImage(sourceUrl);
-  
+
+  const rawW = img.naturalWidth || img.width;
+  const rawH = img.naturalHeight || img.height;
+  const maxDim = 800;
+  const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
+
   const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth || img.width;
-  canvas.height = img.naturalHeight || img.height;
+  canvas.width = Math.max(1, Math.round(rawW * scale));
+  canvas.height = Math.max(1, Math.round(rawH * scale));
   const ctx = canvas.getContext('2d');
 
   if (!ctx) {
     throw new Error('Canvas 2D context not available');
   }
 
-  // Draw original image
-  ctx.drawImage(img, 0, 0);
+  // Draw original image (scaled if oversized)
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
   const width = canvas.width;
   const height = canvas.height;

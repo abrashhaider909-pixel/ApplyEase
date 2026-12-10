@@ -94,6 +94,7 @@ function safeSave(key: string, value: any): void {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
     console.error(`Error saving ${key} to storage:`, e);
+    toast('warning', 'Local browser storage full', 'Large uploaded files exceeded local browser storage limits. Try deleting unused assets.');
   }
 }
 
@@ -127,6 +128,52 @@ let state = {
   /** True while the first cloud hydration runs, so the UI can show progress. */
   isHydrating: false
 };
+
+// Keep open browser tabs in sync immediately when another tab modifies localStorage
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (!event.key || !event.newValue) return;
+    try {
+      const parsed = JSON.parse(event.newValue);
+      switch (event.key) {
+        case STORAGE_KEYS.USERS:
+          state.users = parsed;
+          {
+            const fresh = state.users.find(u => u.id === state.currentUser.id);
+            if (fresh) state.currentUser = fresh;
+          }
+          notifyListeners();
+          break;
+        case STORAGE_KEYS.APPLICATION_TYPES:
+          state.applicationTypes = parsed;
+          notifyListeners();
+          break;
+        case STORAGE_KEYS.APPLICATIONS:
+          state.applications = parsed;
+          notifyListeners();
+          break;
+        case STORAGE_KEYS.SIGNATURES:
+          state.signatures = parsed;
+          notifyListeners();
+          break;
+        case STORAGE_KEYS.STAMPS:
+          state.stamps = parsed;
+          notifyListeners();
+          break;
+        case STORAGE_KEYS.AUDIT_LOGS:
+          state.auditLogs = parsed;
+          notifyListeners();
+          break;
+        case STORAGE_KEYS.NOTIFICATIONS:
+          state.notifications = parsed;
+          notifyListeners();
+          break;
+      }
+    } catch {
+      /* ignore malformed storage event */
+    }
+  });
+}
 
 /* ------------------------------------------------------------------ */
 /* Cloud synchronization engine                                        */
@@ -509,7 +556,11 @@ export const ApplyEaseStore = {
     this.addAuditLog('USER_LOGIN', `User ${user.name} (${user.role}) authenticated successfully`);
     notifyListeners();
     if (cloud.enabled) {
-      void ensureCloudSync();
+      if (cloudSyncStarted) {
+        void hydrateFromCloud(true);
+      } else {
+        void ensureCloudSync();
+      }
     }
   },
 
@@ -1523,6 +1574,10 @@ export const ApplyEaseStore = {
   deleteSignatureAsset(id: string) {
     state.signatures = state.signatures.filter(s => s.id !== id);
     safeSave(STORAGE_KEYS.SIGNATURES, state.signatures);
+    if (cloudWritable()) {
+      markSelfPush();
+      cloud.deleteSignature(id);
+    }
     this.addAuditLog('SIGNATURE_ASSET_DELETED', `Administrator deleted signature asset ${id}`);
     notifyListeners();
   },
@@ -1557,6 +1612,10 @@ export const ApplyEaseStore = {
   deleteStampAsset(id: string) {
     state.stamps = state.stamps.filter(s => s.id !== id);
     safeSave(STORAGE_KEYS.STAMPS, state.stamps);
+    if (cloudWritable()) {
+      markSelfPush();
+      cloud.deleteStamp(id);
+    }
     this.addAuditLog('STAMP_ASSET_DELETED', `Administrator deleted stamp asset ${id}`);
     notifyListeners();
   },

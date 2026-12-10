@@ -23,16 +23,33 @@ interface EditSignatureModalProps {
   onClose: () => void;
 }
 const EditSignatureModal: React.FC<EditSignatureModalProps> = ({ sig, onSave, onClose }) => {
+  const { users } = useApplyEaseStore();
+  const staffUsers = users.filter((u) => u.role === 'staff' && u.active !== false);
+  const departmentOptions = Array.from(
+    new Set([...DEPARTMENTS, ...users.map((u) => u.department).filter(Boolean), sig.department].filter(Boolean))
+  );
+
+  const [selectedStaffId, setSelectedStaffId] = useState('');
   const [name, setName] = useState(sig.name);
   const [ownerName, setOwnerName] = useState(sig.ownerName);
   const [ownerRole, setOwnerRole] = useState(sig.ownerRole);
   const [department, setDepartment] = useState(sig.department);
   const [opacity, setOpacity] = useState(sig.opacity);
 
+  const handleSelectStaff = (staffId: string) => {
+    setSelectedStaffId(staffId);
+    const staff = staffUsers.find((u) => u.id === staffId);
+    if (!staff) return;
+    setOwnerName(staff.name);
+    setOwnerRole(staff.designation || '');
+    if (staff.department) {
+      setDepartment(staff.department);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !ownerName.trim()) {
-      alert('Name and signatory name are required.');
       return;
     }
     onSave({ name: name.trim(), ownerName: ownerName.trim(), ownerRole: ownerRole.trim(), department, opacity });
@@ -61,6 +78,21 @@ const EditSignatureModal: React.FC<EditSignatureModalProps> = ({ sig, onSave, on
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-700 block">Link to Staff / Officer Account:</label>
+            <select
+              value={selectedStaffId}
+              onChange={(e) => handleSelectStaff(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+            >
+              <option value="">-- Select staff account to auto-fill --</option>
+              {staffUsers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} ({u.designation || 'Staff'}) — {u.department}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700 block">Asset Name:</label>
             <input type="text" required value={name} onChange={e => setName(e.target.value)}
               className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]" />
@@ -73,15 +105,20 @@ const EditSignatureModal: React.FC<EditSignatureModalProps> = ({ sig, onSave, on
             </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 block">Official Role / Title:</label>
-              <input type="text" value={ownerRole} onChange={e => setOwnerRole(e.target.value)}
+              <input type="text" required value={ownerRole} onChange={e => setOwnerRole(e.target.value)}
                 className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]" />
             </div>
           </div>
+          {ownerRole.trim() && !isSigningTitle(ownerRole) && (
+            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 leading-relaxed">
+              "{ownerRole}" is not a signing title. Only Head of Department, Warden, Dean, Director, Registrar, or Senior Accounts Officer can apply signatures.
+            </p>
+          )}
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700 block">Department:</label>
             <select value={department} onChange={e => setDepartment(e.target.value)}
               className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]">
-              {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+              {departmentOptions.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
           <div className="space-y-1">
