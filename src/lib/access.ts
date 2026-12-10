@@ -18,7 +18,7 @@ import { Application, SignatureAsset, StampAsset, UserProfile } from '../types';
 /** Titles that carry signing authority for their department. */
 const SIGNING_TITLES = /head of department|department head|(?:chief\s+)?(?:hostel\s+)?warden|university registrar|^registrar$|senior accounts officer|dean of|director of/i;
 
-function sameText(a?: string, b?: string): boolean {
+export function sameText(a?: string, b?: string): boolean {
   return (a || '').replace(/\s+/g, ' ').trim().toLowerCase() === (b || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 

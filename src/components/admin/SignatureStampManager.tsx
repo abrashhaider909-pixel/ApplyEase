@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
-import { isSigningTitle } from '../../lib/access';
+import { isSigningTitle, isSigningOfficer, sameText } from '../../lib/access';
 import { ImagePreparationModal } from './ImagePreparationModal';
 import { SignatureAsset, StampAsset } from '../../types';
 import { DEPARTMENTS } from '../../lib/constants';
@@ -222,6 +222,7 @@ const EditStampModal: React.FC<EditStampModalProps> = ({ stamp, onSave, onClose 
 /* ─────────────────────────────────────────────────────────────────────────── */
 export const SignatureStampManager: React.FC = () => {
   const {
+    users,
     signatures, stamps,
     addSignatureAsset, updateSignatureAsset, deleteSignatureAsset,
     addStampAsset, updateStampAsset, deleteStampAsset,
@@ -330,7 +331,21 @@ export const SignatureStampManager: React.FC = () => {
             <div className="p-10 text-center text-xs text-slate-400">No signature assets yet. Upload one above.</div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {signatures.map((sig) => (
+              {signatures.map((sig) => {
+                const matchedUser = users.find(
+                  (u) =>
+                    u.role === 'staff' &&
+                    u.active !== false &&
+                    sameText(u.name, sig.ownerName) &&
+                    sameText(u.department, sig.department)
+                );
+                const nameMatchOtherDept = !matchedUser
+                  ? users.find(
+                      (u) => u.role === 'staff' && u.active !== false && sameText(u.name, sig.ownerName)
+                    )
+                  : undefined;
+
+                return (
                 <div key={sig.id}
                   className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/50 transition-colors">
                   <div className="flex items-center gap-4">
@@ -348,11 +363,21 @@ export const SignatureStampManager: React.FC = () => {
                       <p className="text-xs text-slate-600">
                         Signatory: <strong>{sig.ownerName}</strong> ({sig.ownerRole}) · {sig.department}
                       </p>
-                      {!isSigningTitle(sig.ownerRole) && (
+                      {!isSigningTitle(sig.ownerRole) ? (
                         <p className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 inline-block mt-1">
                           Not a signing officer — cannot be applied
                         </p>
-                      )}
+                      ) : !matchedUser ? (
+                        <p className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 inline-block mt-1">
+                          {nameMatchOtherDept
+                            ? `Account "${nameMatchOtherDept.name}" is in "${nameMatchOtherDept.department}", not "${sig.department}" — edit to link`
+                            : `No active staff account named "${sig.ownerName}" in ${sig.department} — edit to link`}
+                        </p>
+                      ) : !isSigningOfficer(matchedUser) ? (
+                        <p className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 inline-block mt-1">
+                          User "{matchedUser.name}" has designation "{matchedUser.designation || 'Staff'}" in Users (cannot sign)
+                        </p>
+                      ) : null}
                       <p className="text-[10px] font-mono text-slate-400 mt-1">
                         {sig.auditHash} · Added {new Date(sig.createdAt).toLocaleDateString()}
                       </p>
@@ -387,7 +412,8 @@ export const SignatureStampManager: React.FC = () => {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

@@ -12,7 +12,8 @@ import {
   canWorkStage,
   canReviewRecord,
   availableSignatures,
-  availableStamps
+  availableStamps,
+  sameText
 } from '../../lib/access';
 import {
   ArrowLeft,
@@ -692,12 +693,39 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
               <label className="text-xs font-bold text-slate-800 block">
                 Select Authorized Signature Asset:
               </label>
-              {mySignatures.length === 0 && (
-                <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                  No active signature is registered for you in {currentUser.department}. The
-                  administrator must provision your signature asset before this stage can be signed.
-                </p>
-              )}
+              {mySignatures.length === 0 && (() => {
+                const deptSigs = signatures.filter(
+                  (s) => s.active && sameText(s.department, currentUser.department)
+                );
+                return (
+                  <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 space-y-1">
+                    <p>
+                      No active signature is registered for <strong>{currentUser.name}</strong> in{' '}
+                      <strong>{currentUser.department}</strong>. The administrator must provision your
+                      signature asset before this stage can be signed.
+                    </p>
+                    {deptSigs.length > 0 ? (
+                      <p className="text-rose-800">
+                        Active signature(s) in {currentUser.department} belong to:{' '}
+                        <strong>{deptSigs.map((s) => `"${s.ownerName}"`).join(', ')}</strong> (must match your exact account name &ldquo;{currentUser.name}&rdquo;).
+                      </p>
+                    ) : (
+                      <p className="text-rose-800">
+                        {signatures.length} total signatures are loaded on this browser, and 0 active signatures match {currentUser.department}.
+                      </p>
+                    )}
+                    {isCloudConfigured() && (
+                      <button
+                        type="button"
+                        onClick={() => void resyncCloud()}
+                        className="mt-1 inline-flex items-center px-2 py-1 text-[10px] font-semibold bg-white border border-rose-300 text-rose-800 rounded hover:bg-rose-100 transition-colors"
+                      >
+                        Sync Latest Signatures from Cloud
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
               <select
                 value={selectedSignatureId}
                 onChange={(e) => setSelectedSignatureId(e.target.value)}
