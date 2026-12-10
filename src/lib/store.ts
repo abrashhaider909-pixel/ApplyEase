@@ -706,7 +706,7 @@ export const ApplyEaseStore = {
         assignedDepartment: stg.assignedDepartment,
         assignedRole: stg.assignedRole,
         assignedStaffId: stg.assignedStaffId,
-        assignedStaffName: INITIAL_USERS.find(u => u.id === stg.assignedStaffId)?.name,
+        assignedStaffName: state.users.find(u => u.id === stg.assignedStaffId)?.name,
         status: isFirst ? ('in_progress' as const) : ('pending' as const),
         startedAt,
         deadline,
@@ -1367,6 +1367,95 @@ export const ApplyEaseStore = {
     });
     safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
     syncApplicationType(typeId);
+
+    // Propagate updated stage routing / assignees to uncompleted stages of open
+    // applications of this type so newly assigned officers (e.g. a new Warden)
+    // immediately receive pending/in-progress stages without altering completed history.
+    const stageById = new Map(workflow.stages.map(s => [s.id, s]));
+    const updatedOpenApps: Application[] = [];
+    const newlyNotified: Array<{ userId: string; appRef: string; title: string; stageName: string }> = [];
+
+    state.applications = state.applications.map(app => {
+      if (app.applicationTypeId !== typeId) return app;
+      if (['completed', 'rejected', 'cancelled', 'draft'].includes(app.status)) return app;
+
+      let changed = false;
+      const nextStageInstances = app.stageInstances.map((inst, idx) => {
+        if (inst.status === 'completed' || inst.status === 'rejected') return inst;
+        const wfStage = stageById.get(inst.stageId) || workflow.stages[idx];
+        if (!wfStage) return inst;
+
+        const nextStaffName = state.users.find(u => u.id === wfStage.assignedStaffId)?.name;
+        const assigneeChanged =
+          inst.assignedStaffId !== wfStage.assignedStaffId ||
+          inst.assignedDepartment !== wfStage.assignedDepartment ||
+          inst.assignedRole !== wfStage.assignedRole ||
+          inst.requiresSignature !== wfStage.requiresSignature ||
+          inst.requiresStamp !== wfStage.requiresStamp ||
+          inst.name !== wfStage.name;
+
+        if (!assigneeChanged) return inst;
+        changed = true;
+
+        if (idx === app.currentStageIndex && wfStage.assignedStaffId && wfStage.assignedStaffId !== inst.assignedStaffId) {
+          newlyNotified.push({
+            userId: wfStage.assignedStaffId,
+            appRef: app.referenceNumber,
+            title: app.applicationTypeTitle,
+            stageName: wfStage.name
+          });
+        }
+
+        return {
+          ...inst,
+          name: wfStage.name,
+          assignedDepartment: wfStage.assignedDepartment,
+          assignedRole: wfStage.assignedRole,
+          assignedStaffId: wfStage.assignedStaffId,
+          assignedStaffName: nextStaffName,
+          requiresSignature: wfStage.requiresSignature,
+          requiresStamp: wfStage.requiresStamp
+        };
+      });
+
+      if (!changed) return app;
+
+      const activeStage = nextStageInstances[app.currentStageIndex];
+      const nextStatus =
+        app.status === 'awaiting_student_action' || app.status === 'awaiting_payment' || app.status === 'overdue'
+          ? app.status
+          : activeStage?.requiresSignature
+            ? 'pending_signature'
+            : 'pending_approval';
+
+      const updatedApp: Application = {
+        ...app,
+        status: nextStatus,
+        stageInstances: nextStageInstances,
+        updatedAt: new Date().toISOString()
+      };
+      updatedOpenApps.push(updatedApp);
+      return updatedApp;
+    });
+
+    if (updatedOpenApps.length > 0) {
+      safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
+      if (cloudWritable()) {
+        markSelfPush();
+        cloud.pushApplications(updatedOpenApps);
+      }
+      newlyNotified.forEach(item => {
+        this.addNotification({
+          userId: item.userId,
+          title: `Task Assigned: ${item.appRef}`,
+          message: `${item.title} (${item.stageName}) is now assigned to your queue.`,
+          type: 'info',
+          read: false,
+          applicationRef: item.appRef
+        });
+      });
+    }
+
     this.addAuditLog('WORKFLOW_DEFINITION_UPDATED', `Configured workflow stages & SLA escalation policies for ${typeId}`);
     notifyListeners();
   },

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { processTransparentAsset, ProcessImageOptions } from '../../lib/imageProcessor';
+import { DEPARTMENTS } from '../../lib/constants';
 import { SignatureAsset, StampAsset } from '../../types';
 import {
   Upload,
@@ -227,11 +228,9 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                 onChange={(e) => setDepartment(e.target.value)}
                 className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
               >
-                <option value="Computer Science & Engineering">Computer Science & Engineering</option>
-                <option value="Office of the University Registrar">Office of the University Registrar</option>
-                <option value="Student Affairs & Hostels">Student Affairs & Hostels</option>
-                <option value="Finance & Accounts Office">Finance & Accounts Office</option>
-                <option value="Academic Affairs Directorate">Academic Affairs Directorate</option>
+                {DEPARTMENTS.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
               </select>
             </div>
 

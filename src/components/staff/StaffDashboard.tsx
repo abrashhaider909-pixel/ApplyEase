@@ -59,7 +59,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
     // Check if specifically assigned to user or their role/department
     const isDirectUser = currentStage.assignedStaffId === currentUser.id;
-    const isDeptMatch = currentStage.assignedDepartment === currentUser.department;
+    const isDeptMatch =
+      (currentStage.assignedDepartment || '').trim().toLowerCase() ===
+      (currentUser.department || '').trim().toLowerCase();
     const isAdmin = currentUser.role === 'admin';
 
     if (!isDirectUser && !isDeptMatch && !isAdmin) return false;
