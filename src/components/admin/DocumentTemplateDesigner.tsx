@@ -31,18 +31,32 @@ export const DocumentTemplateDesigner: React.FC = () => {
 
   const selectedType = applicationTypes.find((t) => t.id === selectedTypeId) || applicationTypes[0];
 
+  const EMPTY_DOC_TEMPLATE: OfficialDocumentTemplate = {
+    id: 'empty-doc',
+    version: 1,
+    title: '',
+    subtitle: '',
+    orientation: 'portrait',
+    headerNotice: '',
+    bodyParagraphs: [],
+    signatureSlots: [],
+    stampSlots: [],
+    footerNotice: '',
+    includeVerificationQR: true
+  };
+
   // Working template draft
   const [template, setTemplate] = useState<OfficialDocumentTemplate>(() => {
-    return JSON.parse(JSON.stringify(selectedType.documentTemplate));
+    return JSON.parse(JSON.stringify(selectedType?.documentTemplate || EMPTY_DOC_TEMPLATE));
   });
 
   // Sample student for realistic preview
   const sampleApplication = {
     id: 'sample-app',
     referenceNumber: 'APP-2026-LV-0194',
-    applicationTypeId: selectedType.id,
-    applicationTypeTitle: selectedType.title,
-    templateVersion: selectedType.publishedVersion,
+    applicationTypeId: selectedType?.id || '',
+    applicationTypeTitle: selectedType?.title || '',
+    templateVersion: selectedType?.publishedVersion || 1,
     studentId: 'sample-student',
     studentSnapshot: {
       name: 'Sarah Jenkins',
@@ -202,6 +216,14 @@ export const DocumentTemplateDesigner: React.FC = () => {
     }));
   };
 
+  if (!selectedType) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+        No services available. Create a service in Services &amp; Workflows first.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -227,7 +249,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
 
           <button
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save Document Template</span>
@@ -253,7 +275,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
           <select
             value={selectedTypeId}
             onChange={(e) => handleSelectType(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-semibold text-slate-800"
+            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold text-slate-800"
           >
             {applicationTypes.map((t) => (
               <option key={t.id} value={t.id}>
@@ -317,7 +339,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
                     className="w-14 h-14 object-contain"
                   />
                   <div>
-                    <h2 className="text-base font-extrabold tracking-tight text-[#172b50]">
+                    <h2 className="text-base font-extrabold tracking-tight text-[#b91c1c]">
                       MCS
                     </h2>
                     <p className="text-[11px] font-semibold text-slate-600 tracking-wider">
@@ -344,7 +366,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
 
               {/* Title */}
               <div className="text-center my-6">
-                <h1 className="text-lg font-extrabold tracking-wider text-[#172b50] border-y border-slate-200 py-1.5 uppercase">
+                <h1 className="text-lg font-extrabold tracking-wider text-[#b91c1c] border-y border-slate-200 py-1.5 uppercase">
                   {template.title}
                 </h1>
                 <p className="text-[10px] font-medium text-slate-500 mt-1 italic">
@@ -444,13 +466,13 @@ export const DocumentTemplateDesigner: React.FC = () => {
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <PenTool className="w-4 h-4 text-[#172b50]" />
+                    <PenTool className="w-4 h-4 text-[#b91c1c]" />
                     <span>Signature Slots ({template.signatureSlots.length})</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddSignatureSlot}
-                    className="p-1 text-slate-600 hover:text-[#172b50] rounded"
+                    className="p-1 text-slate-600 hover:text-[#b91c1c] rounded"
                     title="Add signature box"
                   >
                     <PlusCircle className="w-4 h-4" />
@@ -495,13 +517,13 @@ export const DocumentTemplateDesigner: React.FC = () => {
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Shield className="w-4 h-4 text-[#172b50]" />
+                    <Shield className="w-4 h-4 text-[#b91c1c]" />
                     <span>Official Stamp Overlays ({template.stampSlots.length})</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddStampSlot}
-                    className="p-1 text-slate-600 hover:text-[#172b50] rounded"
+                    className="p-1 text-slate-600 hover:text-[#b91c1c] rounded"
                     title="Add official stamp position"
                   >
                     <PlusCircle className="w-4 h-4" />
@@ -540,7 +562,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
                             copy[stIdx].xPercent = Number(e.target.value);
                             setTemplate({ ...template, stampSlots: copy });
                           }}
-                          className="w-full accent-[#172b50]"
+                          className="w-full accent-[#b91c1c]"
                         />
                       </div>
 
@@ -560,7 +582,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
                             copy[stIdx].rotationDeg = Number(e.target.value);
                             setTemplate({ ...template, stampSlots: copy });
                           }}
-                          className="w-full accent-[#172b50]"
+                          className="w-full accent-[#b91c1c]"
                         />
                       </div>
                     </div>
@@ -598,7 +620,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
                   type="text"
                   value={template.title}
                   onChange={(e) => setTemplate({ ...template, title: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
 
@@ -609,7 +631,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleAddParagraph}
-                    className="text-xs text-[#172b50] font-semibold hover:underline"
+                    className="text-xs text-[#b91c1c] font-semibold hover:underline"
                   >
                     + Add Paragraph
                   </button>
@@ -635,7 +657,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
                         copy[pIdx] = e.target.value;
                         setTemplate({ ...template, bodyParagraphs: copy });
                       }}
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                     />
                   </div>
                 ))}

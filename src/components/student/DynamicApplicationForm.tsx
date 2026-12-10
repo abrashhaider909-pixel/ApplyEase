@@ -230,17 +230,17 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
       {/* Main Form Container */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {/* Banner */}
-        <div className="bg-[#172b50] p-6 text-white">
+        <div className="bg-[#b91c1c] p-6 text-white">
           <h2 className="text-xl font-bold tracking-tight">
             {formConfig.title || applicationType.title}
           </h2>
-          <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
+          <p className="text-xs text-red-100 mt-1 max-w-2xl leading-relaxed">
             {formConfig.description || applicationType.description}
           </p>
 
           {formConfig.instructions && (
-            <div className="mt-3 bg-white/10 rounded-lg p-3 text-xs text-slate-200 flex items-start gap-2 border border-white/15">
-              <Info className="w-4 h-4 text-[#f4772e] shrink-0 mt-0.5" />
+            <div className="mt-3 bg-white/15 rounded-lg p-3 text-xs text-white flex items-start gap-2 border border-white/20">
+              <Info className="w-4 h-4 text-red-100 shrink-0 mt-0.5" />
               <span>{formConfig.instructions}</span>
             </div>
           )}
@@ -306,7 +306,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                         placeholder={field.placeholder}
                         value={formData[field.id] || ''}
                         onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                        className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] ${
+                        className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] ${
                           fieldError ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300'
                         }`}
                       />
@@ -314,7 +314,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                       <select
                         value={formData[field.id] || ''}
                         onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                        className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] ${
+                        className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] ${
                           fieldError ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300'
                         }`}
                       >
@@ -332,7 +332,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                           id={field.id}
                           checked={Boolean(formData[field.id])}
                           onChange={(e) => handleFieldChange(field.id, e.target.checked)}
-                          className="w-4 h-4 text-[#172b50] border-slate-300 rounded focus:ring-1 focus:ring-[#172b50]"
+                          className="w-4 h-4 text-[#b91c1c] border-slate-300 rounded focus:ring-1 focus:ring-[#b91c1c]"
                         />
                         <label htmlFor={field.id} className="text-xs text-slate-700 select-none">
                           {field.placeholder || field.label}
@@ -344,7 +344,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                         placeholder={field.placeholder}
                         value={formData[field.id] || ''}
                         onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                        className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] ${
+                        className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] ${
                           fieldError ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300'
                         }`}
                       />
@@ -570,7 +570,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                           });
                         }
                       }}
-                      className="w-4 h-4 text-[#172b50] border-slate-300 rounded focus:ring-1 focus:ring-[#172b50] mt-0.5"
+                      className="w-4 h-4 text-[#b91c1c] border-slate-300 rounded focus:ring-1 focus:ring-[#b91c1c] mt-0.5"
                     />
                     <label htmlFor={`decl_${idx}`} className="text-xs text-slate-700 leading-snug cursor-pointer select-none">
                       {decl}
@@ -600,7 +600,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
             <button
               type="submit"
               disabled={isSubmitting || formConfig.fields.length === 0}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#f4772e] hover:bg-[#de6219] disabled:bg-slate-400 rounded-lg transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] disabled:bg-slate-400 rounded-lg transition-colors shadow-sm"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isSubmitting ? 'Submitting...' : 'Submit Application'}</span>

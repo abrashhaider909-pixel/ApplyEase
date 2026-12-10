@@ -130,7 +130,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors shadow-xs"
             title="Check every open stage against its deadline and raise warnings or escalations"
           >
-            <Play className="w-3.5 h-3.5 text-[#172b50]" />
+            <Play className="w-3.5 h-3.5 text-[#b91c1c]" />
             <span>Run deadline check</span>
           </button>
 
@@ -210,7 +210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#172b50]" />
+              <Building2 className="w-4 h-4 text-[#b91c1c]" />
               <span>Departmental Application Volume</span>
             </h3>
             <span className="text-[11px] font-mono text-slate-400">Real-time</span>
@@ -241,7 +241,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${dept.overdue > 0 ? 'bg-rose-400' : 'bg-[#172b50]'}`}
+                    className={`h-full rounded-full ${dept.overdue > 0 ? 'bg-rose-400' : 'bg-[#b91c1c]'}`}
                     style={{ width: `${Math.max(6, Math.round((dept.count / maxDepartmentCount) * 100))}%` }}
                   />
                 </div>
@@ -254,12 +254,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#172b50]" />
+              <FileText className="w-4 h-4 text-[#b91c1c]" />
               <span>All Active University Applications</span>
             </h3>
             <button
               onClick={() => onNavigateTab('admin-applications')}
-              className="text-[11px] font-semibold text-[#172b50] hover:text-[#f4772e] inline-flex items-center gap-1"
+              className="text-[11px] font-semibold text-[#b91c1c] hover:text-[#dc2626] inline-flex items-center gap-1"
             >
               <span>View all</span>
               <ArrowRight className="w-3 h-3" />
@@ -308,7 +308,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 : 'Every live stage is inside its deadline · report updates automatically'}
             </p>
           </div>
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#172b50] group-hover:text-[#f4772e]">
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#b91c1c] group-hover:text-[#dc2626]">
             Open report <ArrowRight className="w-3 h-3" />
           </span>
         </div>
@@ -318,12 +318,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#172b50]" />
+            <Activity className="w-4 h-4 text-[#b91c1c]" />
             <span>Live Audit Activity</span>
           </h3>
           <button
             onClick={() => onNavigateTab('admin-audit-logs')}
-            className="text-[11px] font-semibold text-[#172b50] hover:text-[#f4772e] inline-flex items-center gap-1"
+            className="text-[11px] font-semibold text-[#b91c1c] hover:text-[#dc2626] inline-flex items-center gap-1"
           >
             <span>Full audit trail</span>
             <ArrowRight className="w-3 h-3" />
@@ -336,7 +336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="divide-y divide-slate-100">
             {auditLogs.slice(0, 6).map((log) => (
               <div key={log.id} className="py-2.5 flex items-start gap-3">
-                <span className="mt-1 w-1.5 h-1.5 rounded-full bg-[#f4772e] shrink-0" />
+                <span className="mt-1 w-1.5 h-1.5 rounded-full bg-[#dc2626] shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-bold text-slate-800 font-mono tracking-tight">

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
 import { toast } from '../../lib/toast';
 import { isSigningTitle } from '../../lib/access';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   ApplicationType,
   WorkflowDefinition,
@@ -61,7 +62,7 @@ function makeStage(overrides: Partial<WorkflowStageDefinition> = {}): WorkflowSt
  * departments — who reviews it, who signs it, and how long each stage may take.
  */
 export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = ({ onNavigateTab }) => {
-  const { applicationTypes, users, saveWorkflowDefinition, createApplicationType } = useApplyEaseStore();
+  const { applicationTypes, applications, users, saveWorkflowDefinition, createApplicationType, deleteApplicationType } = useApplyEaseStore();
 
   const [selectedTypeId, setSelectedTypeId] = useState<string>(applicationTypes[0]?.id || '');
   const selectedType = applicationTypes.find(t => t.id === selectedTypeId) || applicationTypes[0];
@@ -70,6 +71,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
   );
   const [dirty, setDirty] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ApplicationType | null>(null);
 
   // New service form
   const [draft, setDraft] = useState({
@@ -225,6 +227,33 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
     toast('success', 'Service created', 'Now add form fields, then finish the workflow.');
   };
 
+  const confirmDeleteService = () => {
+    if (!deleteTarget) return;
+    const deletedId = deleteTarget.id;
+    const deletedTitle = deleteTarget.title;
+    const remaining = applicationTypes.filter(t => t.id !== deletedId);
+
+    deleteApplicationType(deletedId);
+
+    if (selectedType?.id === deletedId) {
+      const next = remaining[0];
+      setSelectedTypeId(next?.id || '');
+      setStages(next ? JSON.parse(JSON.stringify(next.workflowDefinition.stages)) : []);
+      setDirty(false);
+    }
+
+    setDeleteTarget(null);
+    toast('success', 'Service deleted', `"${deletedTitle}" and its workflow have been removed.`);
+  };
+
+  const activeAppsForDeleteTarget = deleteTarget
+    ? applications.filter(
+        a =>
+          a.applicationTypeId === deleteTarget.id &&
+          !['completed', 'rejected', 'cancelled'].includes(a.status)
+      ).length
+    : 0;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -252,7 +281,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
           </button>
           <button
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#f4772e] hover:bg-[#de6219] rounded-lg shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] rounded-lg shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New service</span>
@@ -269,20 +298,42 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
           </div>
           <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
             {applicationTypes.map(type => {
-              const active = type.id === selectedTypeId;
+              const active = type.id === selectedType?.id;
               return (
-                <button
+                <div
                   key={type.id}
                   onClick={() => selectType(type.id)}
-                  className={`w-full text-left px-4 py-3 transition-colors ${
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectType(type.id);
+                    }
+                  }}
+                  className={`group w-full text-left px-4 py-3 transition-colors cursor-pointer ${
                     active ? 'bg-slate-50' : 'hover:bg-slate-50/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs font-semibold ${active ? 'text-[#172b50]' : 'text-slate-800'}`}>
+                    <span className={`text-xs font-semibold ${active ? 'text-[#b91c1c]' : 'text-slate-800'}`}>
                       {type.title}
                     </span>
-                    <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#f4772e]' : 'text-slate-300'}`} />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setDeleteTarget(type);
+                        }}
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded opacity-70 group-hover:opacity-100 transition-opacity"
+                        title={`Delete ${type.title}`}
+                        aria-label={`Delete ${type.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                      <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#dc2626]' : 'text-slate-300'}`} />
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-500">
                     <span className="inline-flex items-center gap-1">
@@ -295,9 +346,14 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                       <span className="text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">draft</span>
                     )}
                   </div>
-                </button>
+                </div>
               );
             })}
+            {applicationTypes.length === 0 && (
+              <div className="px-4 py-8 text-center text-xs text-slate-500">
+                No services configured yet.
+              </div>
+            )}
           </div>
         </aside>
 
@@ -320,8 +376,15 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                   </div>
                   <div className="flex items-center gap-2">
                     <button
+                      onClick={() => setDeleteTarget(selectedType)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete service
+                    </button>
+                    <button
                       onClick={addStage}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#172b50] bg-slate-50 border border-slate-300 hover:bg-slate-100 rounded-lg"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-slate-50 border border-slate-300 hover:bg-slate-100 rounded-lg"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Add stage
@@ -329,7 +392,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     <button
                       onClick={saveWorkflow}
                       disabled={!dirty}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] disabled:bg-slate-300 rounded-lg"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-slate-300 rounded-lg"
                     >
                       <Save className="w-3.5 h-3.5" />
                       Publish workflow
@@ -358,7 +421,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     <div key={stage.id} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-[#172b50] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                          <span className="w-6 h-6 rounded-full bg-[#b91c1c] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                             {index + 1}
                           </span>
                           <span className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
@@ -398,7 +461,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                           <input
                             value={stage.name}
                             onChange={e => updateStage(index, { name: e.target.value })}
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           />
                         </label>
 
@@ -408,7 +471,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                             list="applyease-departments"
                             value={stage.assignedDepartment}
                             onChange={e => updateStage(index, { assignedDepartment: e.target.value, assignedStaffId: undefined })}
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           />
                         </label>
 
@@ -417,7 +480,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                           <input
                             value={stage.assignedRole}
                             onChange={e => updateStage(index, { assignedRole: e.target.value })}
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           />
                         </label>
 
@@ -428,7 +491,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                           <select
                             value={stage.assignedStaffId || ''}
                             onChange={e => updateStage(index, { assignedStaffId: e.target.value || undefined })}
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           >
                             <option value="">
                               {deptStaff.length > 0
@@ -480,7 +543,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                             min={1}
                             value={stage.slaHours}
                             onChange={e => updateStage(index, { slaHours: Math.max(1, Number(e.target.value) || 1) })}
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           />
                         </label>
 
@@ -490,7 +553,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                               type="checkbox"
                               checked={stage.requiresSignature}
                               onChange={e => updateStage(index, { requiresSignature: e.target.checked })}
-                              className="w-3.5 h-3.5 rounded border-slate-300 text-[#172b50]"
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-[#b91c1c]"
                             />
                             <PenTool className="w-3 h-3" /> Requires HOD signature
                           </label>
@@ -499,7 +562,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                               type="checkbox"
                               checked={stage.requiresStamp}
                               onChange={e => updateStage(index, { requiresStamp: e.target.checked })}
-                              className="w-3.5 h-3.5 rounded border-slate-300 text-[#172b50]"
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-[#b91c1c]"
                             />
                             <Stamp className="w-3 h-3" /> Requires department seal
                           </label>
@@ -562,7 +625,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                   value={draft.title}
                   onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}
                   placeholder="e.g. Transcript Request"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                 />
               </label>
 
@@ -573,7 +636,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     value={draft.key}
                     onChange={e => setDraft(d => ({ ...d, key: e.target.value }))}
                     placeholder="transcript-request"
-                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -581,7 +644,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                   <select
                     value={draft.category}
                     onChange={e => setDraft(d => ({ ...d, category: e.target.value as ApplicationType['category'] }))}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                   >
                     {CATEGORIES.map(c => (
                       <option key={c.value} value={c.value}>{c.label}</option>
@@ -597,7 +660,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                   value={draft.description}
                   onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
                   placeholder="What the student is requesting"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                 />
               </label>
 
@@ -609,7 +672,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     min={1}
                     value={draft.durationDays}
                     onChange={e => setDraft(d => ({ ...d, durationDays: Number(e.target.value) || 1 }))}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                   />
                 </label>
                 <label className="block space-y-1 col-span-2">
@@ -618,7 +681,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     list="applyease-departments"
                     value={draft.firstDepartment}
                     onChange={e => setDraft(d => ({ ...d, firstDepartment: e.target.value }))}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                   />
                 </label>
               </div>
@@ -637,7 +700,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
               </button>
               <button
                 onClick={submitNewService}
-                className="px-3.5 py-2 text-xs font-bold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg"
+                className="px-3.5 py-2 text-xs font-bold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg"
               >
                 Create service
               </button>
@@ -645,6 +708,19 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete "${deleteTarget?.title || ''}"?`}
+        description={
+          activeAppsForDeleteTarget > 0
+            ? `This removes the service and its workflow from the catalog. ${activeAppsForDeleteTarget} in-progress application(s) will continue using their existing stage snapshot.`
+            : 'This permanently removes the service, its form configuration, and its workflow from the catalog.'
+        }
+        confirmLabel="Delete service"
+        tone="danger"
+        onConfirm={confirmDeleteService}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

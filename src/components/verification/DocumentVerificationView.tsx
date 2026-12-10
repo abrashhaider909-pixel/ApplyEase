@@ -94,12 +94,12 @@ export const DocumentVerificationView: React.FC<DocumentVerificationViewProps> =
               placeholder="Enter Reference Number (e.g. APP-2026-LV-0194) or Verification Code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white font-mono uppercase"
+              className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white font-mono uppercase"
             />
           </div>
           <button
             type="submit"
-            className="w-full sm:w-auto px-5 py-2.5 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-xl transition-colors shadow-xs whitespace-nowrap"
+            className="w-full sm:w-auto px-5 py-2.5 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-xl transition-colors shadow-xs whitespace-nowrap"
           >
             {isSearching ? 'Searching…' : 'Verify Credential'}
           </button>
@@ -209,7 +209,7 @@ export const DocumentVerificationView: React.FC<DocumentVerificationViewProps> =
                 <div className="text-right pt-2">
                   <button
                     onClick={() => onViewApplication(matchedApp.referenceNumber)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172b50] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#b91c1c] hover:underline"
                   >
                     <span>View Full Application Timeline & Details</span>
                     <ArrowRight className="w-3.5 h-3.5" />

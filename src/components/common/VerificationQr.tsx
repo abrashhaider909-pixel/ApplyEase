@@ -24,7 +24,7 @@ export const VerificationQr: React.FC<VerificationQrProps> = ({ code, size = 96,
           margin: 1,
           width: 240,
           errorCorrectionLevel: 'M',
-          color: { dark: '#172b50', light: '#ffffff' }
+          color: { dark: '#b91c1c', light: '#ffffff' }
         });
         if (!cancelled) setSrc(dataUrl);
       } catch {

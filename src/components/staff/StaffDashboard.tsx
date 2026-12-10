@@ -164,7 +164,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors shadow-xs"
             title="Check active application deadlines"
           >
-            <Play className="w-3.5 h-3.5 text-[#172b50]" />
+            <Play className="w-3.5 h-3.5 text-[#b91c1c]" />
             <span>Run deadline check</span>
           </button>
         </div>
@@ -284,7 +284,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               placeholder="Search student or ref #..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
             />
           </div>
         </div>
@@ -368,7 +368,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         e.stopPropagation();
                         onSelectApplication(app);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg transition-colors shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs"
                     >
                       <span>Review Application</span>
                       <ChevronRight className="w-3.5 h-3.5" />

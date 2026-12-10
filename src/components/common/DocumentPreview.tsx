@@ -106,7 +106,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({ document: doc,
                 href={blobUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#172b50] bg-slate-50 border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-slate-50 border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">New tab</span>
@@ -145,7 +145,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({ document: doc,
               <p className="text-xs text-slate-500 mt-1">Download it to review the full document.</p>
               <button
                 onClick={download}
-                className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#172b50] rounded-lg"
+                className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#b91c1c] rounded-lg"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download PDF
@@ -160,7 +160,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({ document: doc,
               <p className="text-xs text-slate-500 mt-1">Use download to open it with the appropriate application.</p>
               <button
                 onClick={download}
-                className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#172b50] rounded-lg"
+                className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#b91c1c] rounded-lg"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download file

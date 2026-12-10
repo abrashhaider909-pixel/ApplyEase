@@ -36,7 +36,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0c172c 0%, #172b50 55%, #1f3763 100%)',
+        background: 'linear-gradient(155deg, #ffffff 0%, #fff5f5 55%, #fee2e2 100%)',
         transition: 'opacity 0.5s ease',
         opacity: leaving ? 0 : 1,
         pointerEvents: leaving ? 'none' : 'all',
@@ -49,7 +49,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
           width: 140,
           height: 140,
           borderRadius: '50%',
-          border: '2px solid rgba(244,119,46,0.35)',
+          border: '2px solid rgba(220,38,38,0.28)',
           animation: 'ring-pulse 1.4s ease-in-out infinite',
         }}
       />
@@ -60,7 +60,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
           width: 110,
           height: 110,
           borderRadius: '50%',
-          border: '2px solid rgba(244,119,46,0.2)',
+          border: '2px solid rgba(185,28,28,0.18)',
           animation: 'ring-pulse 1.4s ease-in-out infinite 0.35s',
         }}
       />
@@ -73,15 +73,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
         }}
       >
         <img
-          src="/assets/aistudio/image_133404a9.png"
+          src="/assets/aistudio/image_1d90d69f.png"
           alt="ApplyEase"
           style={{
-            width: 72,
-            height: 72,
+            width: 80,
+            height: 80,
             objectFit: 'contain',
-            borderRadius: 16,
-            background: 'rgba(255,255,255,0.08)',
-            padding: 10,
+            borderRadius: '50%',
+            background: '#ffffff',
+            padding: 4,
+            boxShadow: '0 10px 25px rgba(185, 28, 28, 0.16)',
             display: 'block',
           }}
           onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
@@ -103,7 +104,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
         <span
           style={{
             animation: 'logo-color-cycle 2s linear infinite',
-            color: '#ffffff',
+            color: '#991b1b',
           }}
         >
           Apply
@@ -111,7 +112,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
         <span
           style={{
             animation: 'logo-color-cycle 2s linear infinite 0.4s',
-            color: '#f4772e',
+            color: '#dc2626',
           }}
         >
           Ease
@@ -127,7 +128,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
           fontWeight: 600,
           letterSpacing: '0.18em',
           textTransform: 'uppercase',
-          color: 'rgba(255,255,255,0.45)',
+          color: '#7f1d1d',
+          opacity: 0.7,
         }}
       >
         University Workflow Platform
@@ -142,7 +144,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
               width: 8,
               height: 8,
               borderRadius: '50%',
-              background: '#f4772e',
+              background: '#dc2626',
               display: 'inline-block',
               animation: `dot-bounce 1.1s ease-in-out infinite ${i * 0.18}s`,
             }}

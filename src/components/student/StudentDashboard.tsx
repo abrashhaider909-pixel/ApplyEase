@@ -74,7 +74,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   return (
     <div className="space-y-6">
       {/* Student Welcome Header Banner */}
-      <div className="bg-gradient-to-r from-[#172b50] to-[#1f3763] rounded-2xl p-6 text-white shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#b91c1c] to-[#991b1b] rounded-2xl p-6 text-white shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           {/* Profile avatar */}
           {currentUser.avatarUrl ? (
@@ -89,7 +89,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
           )}
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-300 mb-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-red-100 mb-1">
               <span>Student Portal</span>
               <span aria-hidden="true">·</span>
               <span>{currentUser.department}</span>
@@ -99,7 +99,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <h1 className="text-2xl font-bold tracking-tight">
               Welcome back, {currentUser.name}
             </h1>
-            <p className="text-sm text-slate-300 mt-1 max-w-xl">
+            <p className="text-sm text-red-100 mt-1 max-w-xl">
               Track submitted applications in real-time, respond to verification notes, and download official electronically signed university documents.
             </p>
           </div>
@@ -107,7 +107,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         <button
           onClick={onOpenNewApplication}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#f4772e] hover:bg-[#de6219] rounded-xl transition-colors shadow-sm whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#991b1b] bg-white hover:bg-red-50 rounded-xl transition-colors shadow-sm whitespace-nowrap shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
           Create New Application
@@ -238,7 +238,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               placeholder="Search reference # or title..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
             />
           </div>
         </div>
@@ -255,7 +255,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </p>
             <button
               onClick={onOpenNewApplication}
-              className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg transition-colors"
+              className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               Apply for a Service

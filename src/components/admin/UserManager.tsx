@@ -83,7 +83,7 @@ const Avatar: React.FC<{ src?: string; name: string; size?: number }> = ({
         fontWeight: 700,
         flexShrink: 0,
         background: '#e8ecf5',
-        color: '#172b50',
+        color: '#b91c1c',
         userSelect: 'none',
       }}
     >
@@ -321,7 +321,7 @@ export const UserManager: React.FC = () => {
 
         <button
           onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg transition-colors shadow-xs shrink-0"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs shrink-0"
         >
           <UserPlus className="w-4 h-4" />
           <span>Provision New Account</span>
@@ -367,7 +367,7 @@ export const UserManager: React.FC = () => {
             placeholder="Search name, email, or reg #..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
           />
         </div>
       </div>
@@ -466,7 +466,7 @@ export const UserManager: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openEditModal(u)}
-                          className="p-1 text-slate-400 hover:text-[#172b50] transition-colors"
+                          className="p-1 text-slate-400 hover:text-[#b91c1c] transition-colors"
                           title="Edit account details"
                         >
                           <Pencil className="w-4 h-4" />
@@ -499,7 +499,7 @@ export const UserManager: React.FC = () => {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-[#172b50]" />
+                <UserPlus className="w-5 h-5 text-[#b91c1c]" />
                 <h3 className="text-base font-bold text-slate-900">Provision New User Account</h3>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
@@ -543,11 +543,11 @@ export const UserManager: React.FC = () => {
                     onClick={() => { setNewRole('student'); }}
                     className={`py-2 px-3 text-xs font-semibold rounded-lg border text-center transition-colors flex items-center justify-center gap-1.5 ${
                       newRole === 'student'
-                        ? 'border-[#f4772e] bg-orange-50 text-orange-950 font-bold'
+                        ? 'border-[#dc2626] bg-orange-50 text-orange-950 font-bold'
                         : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    <GraduationCap className="w-4 h-4 text-[#f4772e]" />
+                    <GraduationCap className="w-4 h-4 text-[#dc2626]" />
                     Student Account
                   </button>
                   <button
@@ -555,11 +555,11 @@ export const UserManager: React.FC = () => {
                     onClick={() => { setNewRole('staff'); }}
                     className={`py-2 px-3 text-xs font-semibold rounded-lg border text-center transition-colors flex items-center justify-center gap-1.5 ${
                       newRole === 'staff'
-                        ? 'border-[#172b50] bg-blue-50 text-blue-950 font-bold'
+                        ? 'border-[#b91c1c] bg-blue-50 text-blue-950 font-bold'
                         : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    <Briefcase className="w-4 h-4 text-[#172b50]" />
+                    <Briefcase className="w-4 h-4 text-[#b91c1c]" />
                     Staff / Reviewer
                   </button>
                 </div>
@@ -581,7 +581,7 @@ export const UserManager: React.FC = () => {
                       );
                     }
                   }}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
 
@@ -595,7 +595,7 @@ export const UserManager: React.FC = () => {
                     placeholder="user@university.edu"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-mono"
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-mono"
                   />
                 </div>
                 <div className="space-y-1">
@@ -606,7 +606,7 @@ export const UserManager: React.FC = () => {
                     placeholder="Password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-mono"
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-mono"
                   />
                 </div>
               </div>
@@ -617,7 +617,7 @@ export const UserManager: React.FC = () => {
                 <select
                   value={newDepartment}
                   onChange={(e) => setNewDepartment(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 >
                   {DEPARTMENTS.map((dept) => (
                     <option key={dept} value={dept}>{dept}</option>
@@ -677,7 +677,7 @@ export const UserManager: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg shadow-xs"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Create Account
@@ -694,7 +694,7 @@ export const UserManager: React.FC = () => {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <Pencil className="w-4 h-4 text-[#172b50]" />
+                <Pencil className="w-4 h-4 text-[#b91c1c]" />
                 <h3 className="text-base font-bold text-slate-900">Edit Account — {editingUser.name}</h3>
               </div>
               <button onClick={() => setEditingUser(null)} className="text-slate-400 hover:text-slate-600">
@@ -729,7 +729,7 @@ export const UserManager: React.FC = () => {
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 block">Full Name:</label>
                 <input type="text" required value={editName} onChange={e => setEditName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]" />
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]" />
               </div>
 
               {/* Email & Password */}
@@ -737,7 +737,7 @@ export const UserManager: React.FC = () => {
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700 block">Login Email:</label>
                   <input type="email" required value={editEmail} onChange={e => setEditEmail(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-mono" />
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-mono" />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700 block">
@@ -745,7 +745,7 @@ export const UserManager: React.FC = () => {
                   </label>
                   <input type="text" value={editPassword} onChange={e => setEditPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-mono" />
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-mono" />
                 </div>
               </div>
 
@@ -753,14 +753,14 @@ export const UserManager: React.FC = () => {
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 block">Phone:</label>
                 <input type="text" value={editPhone} onChange={e => setEditPhone(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]" />
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]" />
               </div>
 
               {/* Department */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 block">Department / Office:</label>
                 <select value={editDepartment} onChange={e => setEditDepartment(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]">
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]">
                   {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
@@ -797,7 +797,7 @@ export const UserManager: React.FC = () => {
                   Cancel
                 </button>
                 <button type="submit"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg shadow-xs">
+                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg shadow-xs">
                   <CheckCircle2 className="w-4 h-4" />
                   Save Changes
                 </button>
@@ -848,13 +848,13 @@ const AvatarEditPanel: React.FC<AvatarEditPanelProps> = ({ user, onSave, onRemov
         <Avatar src={preview} name={user.name} size={56} />
         <div className="flex-1 space-y-1.5">
           <p className="text-[11px] font-semibold text-slate-700">
-            Update photo for <span className="text-[#172b50]">{user.name}</span>
+            Update photo for <span className="text-[#b91c1c]">{user.name}</span>
           </p>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors"
           >
             <ImagePlus className="w-3 h-3" />
             {loading ? 'Processing…' : 'Choose Photo'}

@@ -197,7 +197,7 @@ function applyCloudData(data: CloudData) {
     }
     return cloudUser;
   });
-  state.applicationTypes = data.applicationTypes.length ? data.applicationTypes : state.applicationTypes;
+  state.applicationTypes = data.applicationTypes;
   state.applications = data.applications;
   state.signatures = data.signatures.length ? data.signatures : state.signatures;
   state.stamps = data.stamps.length ? data.stamps : state.stamps;
@@ -900,7 +900,6 @@ export const ApplyEaseStore = {
     if (!app) throw new Error('Application not found');
 
     const appType = state.applicationTypes.find(t => t.id === app.applicationTypeId);
-    if (!appType && !isCustomApplication(app)) throw new Error('Application type definition missing');
 
     const now = new Date();
     const nowIso = now.toISOString();
@@ -1387,6 +1386,25 @@ export const ApplyEaseStore = {
   },
 
   /**
+   * Administrator: Delete an application type / service and its workflow definition
+   */
+  deleteApplicationType(typeId: string) {
+    const target = state.applicationTypes.find(t => t.id === typeId);
+    if (!target) return;
+    state.applicationTypes = state.applicationTypes.filter(t => t.id !== typeId);
+    safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
+    if (cloudWritable()) {
+      markSelfPush();
+      cloud.deleteApplicationType(typeId);
+    }
+    this.addAuditLog(
+      'APPLICATION_TYPE_DELETED',
+      `Administrator deleted service & workflow "${target.title}" (${target.id})`
+    );
+    notifyListeners();
+  },
+
+  /**
    * Save an authorized transparent signature asset
    */
   addSignatureAsset(asset: SignatureAsset) {
@@ -1591,6 +1609,7 @@ const boundActions = {
   saveDocumentTemplate: ApplyEaseStore.saveDocumentTemplate.bind(ApplyEaseStore),
   saveWorkflowDefinition: ApplyEaseStore.saveWorkflowDefinition.bind(ApplyEaseStore),
   createApplicationType: ApplyEaseStore.createApplicationType.bind(ApplyEaseStore),
+  deleteApplicationType: ApplyEaseStore.deleteApplicationType.bind(ApplyEaseStore),
   addSignatureAsset: ApplyEaseStore.addSignatureAsset.bind(ApplyEaseStore),
   updateSignatureAsset: ApplyEaseStore.updateSignatureAsset.bind(ApplyEaseStore),
   deleteSignatureAsset: ApplyEaseStore.deleteSignatureAsset.bind(ApplyEaseStore),

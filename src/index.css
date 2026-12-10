@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy-950: #0c172c;
-  --color-navy-900: #172b50;
-  --color-navy-800: #1f3763;
-  --color-navy-700: #2a4880;
-  --color-navy-600: #385ea0;
-  --color-orange-500: #f4772e;
-  --color-orange-600: #e06219;
-  --color-orange-700: #be4e0f;
+  --color-navy-950: #7f1d1d;
+  --color-navy-900: #991b1b;
+  --color-navy-800: #b91c1c;
+  --color-navy-700: #dc2626;
+  --color-navy-600: #ef4444;
+  --color-orange-500: #dc2626;
+  --color-orange-600: #b91c1c;
+  --color-orange-700: #991b1b;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
@@ -82,12 +82,12 @@
 }
 
 @keyframes logo-color-cycle {
-  0%   { color: #172b50; }
-  20%  { color: #f4772e; }
-  40%  { color: #1f3763; }
-  60%  { color: #e06219; }
-  80%  { color: #2a4880; }
-  100% { color: #172b50; }
+  0%   { color: #991b1b; }
+  20%  { color: #dc2626; }
+  40%  { color: #b91c1c; }
+  60%  { color: #ef4444; }
+  80%  { color: #991b1b; }
+  100% { color: #991b1b; }
 }
 
 @keyframes dot-bounce {

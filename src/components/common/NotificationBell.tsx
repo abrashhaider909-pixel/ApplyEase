@@ -38,7 +38,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectAppl
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-[#f4772e] text-white text-[10px] font-bold rounded-full flex items-center justify-center font-mono">
+          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-[#dc2626] text-white text-[10px] font-bold rounded-full flex items-center justify-center font-mono">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -58,7 +58,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectAppl
               {unreadCount > 0 && (
                 <button
                   onClick={() => markAllNotificationsAsRead(currentUser.id)}
-                  className="text-[11px] text-[#f4772e] hover:text-[#d35f18] font-medium flex items-center gap-1"
+                  className="text-[11px] text-[#dc2626] hover:text-[#d35f18] font-medium flex items-center gap-1"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   Mark all read
@@ -93,7 +93,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectAppl
                           {notif.title}
                         </span>
                         {!notif.read && (
-                          <span className="w-2 h-2 rounded-full bg-[#f4772e] shrink-0" />
+                          <span className="w-2 h-2 rounded-full bg-[#dc2626] shrink-0" />
                         )}
                       </div>
                       <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">

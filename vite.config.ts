@@ -12,18 +12,14 @@ export default defineConfig(() => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-      // Proxy /api/chat to the local AI dev server (api/dev-server.mjs)
-      proxy: {
-        '/api/chat': {
-          target: 'http://localhost:3001',
-          changeOrigin: true,
-        },
-      },
     },
   };
 });

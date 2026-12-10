@@ -153,7 +153,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                   onClick={() => setAssetType('signature')}
                   className={`py-2 px-3 text-xs font-semibold rounded-lg border text-center transition-colors ${
                     assetType === 'signature'
-                      ? 'border-[#172b50] bg-blue-50/50 text-[#172b50]'
+                      ? 'border-[#b91c1c] bg-blue-50/50 text-[#b91c1c]'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -164,7 +164,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                   onClick={() => setAssetType('stamp')}
                   className={`py-2 px-3 text-xs font-semibold rounded-lg border text-center transition-colors ${
                     assetType === 'stamp'
-                      ? 'border-[#172b50] bg-blue-50/50 text-[#172b50]'
+                      ? 'border-[#b91c1c] bg-blue-50/50 text-[#b91c1c]'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -183,7 +183,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                 placeholder={assetType === 'signature' ? "Dean Wright's Signature" : 'Academic Registrar Seal'}
                 value={assetName}
                 onChange={(e) => setAssetName(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
               />
             </div>
 
@@ -199,7 +199,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                     placeholder="Prof. Eleanor Wright"
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -211,7 +211,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                     placeholder="Head of Department"
                     value={ownerRole}
                     onChange={(e) => setOwnerRole(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                   />
                 </div>
               </div>
@@ -225,7 +225,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
               >
                 <option value="Computer Science & Engineering">Computer Science & Engineering</option>
                 <option value="Office of the University Registrar">Office of the University Registrar</option>
@@ -242,7 +242,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
               </label>
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-300 hover:border-[#172b50] rounded-xl p-5 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-slate-100/60"
+                className="border-2 border-dashed border-slate-300 hover:border-[#b91c1c] rounded-xl p-5 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-slate-100/60"
               >
                 <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
                 <span className="text-xs font-semibold text-slate-700 block">
@@ -268,7 +268,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
             {originalDataUrl && (
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 pt-3">
                 <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-[#172b50]" />
+                  <Layers className="w-3.5 h-3.5 text-[#b91c1c]" />
                   Transparency & Margin Filters
                 </h4>
 
@@ -282,7 +282,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                         setRemoveWhite(e.target.checked);
                         applyProcessing(originalDataUrl);
                       }}
-                      className="w-4 h-4 text-[#172b50] rounded"
+                      className="w-4 h-4 text-[#b91c1c] rounded"
                     />
                     <span>Remove Plain White Background</span>
                   </label>
@@ -307,7 +307,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                         setWhiteThreshold(Number(e.target.value));
                         applyProcessing(originalDataUrl);
                       }}
-                      className="w-full accent-[#172b50]"
+                      className="w-full accent-[#b91c1c]"
                     />
                   </div>
                 )}
@@ -322,7 +322,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                         setCropMargins(e.target.checked);
                         applyProcessing(originalDataUrl);
                       }}
-                      className="w-4 h-4 text-[#172b50] rounded"
+                      className="w-4 h-4 text-[#b91c1c] rounded"
                     />
                     <span>Auto-Crop Unnecessary Margins</span>
                   </label>
@@ -347,7 +347,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                       setOpacity(Number(e.target.value));
                       applyProcessing(originalDataUrl);
                     }}
-                    className="w-full accent-[#172b50]"
+                    className="w-full accent-[#b91c1c]"
                   />
                 </div>
               </div>
@@ -448,7 +448,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
             type="button"
             onClick={handleSave}
             disabled={!processedDataUrl}
-            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] disabled:bg-slate-300 rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-slate-300 rounded-lg transition-colors shadow-xs"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Store Approved Transparent Asset</span>

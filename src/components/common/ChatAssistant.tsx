@@ -1,14 +1,10 @@
 /**
  * ChatAssistant — floating Application Assistant chatbot.
  *
- * Primary path: POST /api/chat (server-side proxy, key stays on the server).
- * Fallback path: the browser SDK with VITE_GEMINI_API_KEY, which only exists
- * when running `npm run dev` with a local .env — Vite inlines VITE_* at build
- * time, so a deployed bundle cannot pick the key up later without a rebuild.
+ * Calls POST /api/chat (server-side proxy; Gemini API key stays on the server).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { GoogleGenAI } from '@google/genai';
 import { X, Send, User, Loader2, AlertCircle, RotateCcw } from 'lucide-react';
 
 /* ── Types ────────────────────────────────────────────────────────────────── */
@@ -62,15 +58,11 @@ function renderText(text: string) {
   ));
 }
 
-/* ── Server proxy (preferred) ──────────────────────────────────────────── */
+/* ── Server proxy ──────────────────────────────────────────────────────── */
 const CHAT_ENDPOINT = '/api/chat';
 
 type ServerReply = { text?: string; model?: string; error?: string; detail?: string };
 
-/**
- * Returns null when no proxy is deployed (plain `vite dev`, or static hosting),
- * so the caller can fall back to the browser SDK.
- */
 async function askServer(message: string, history: HistoryTurn[]): Promise<ServerReply | null> {
   try {
     const res = await fetch(CHAT_ENDPOINT, {
@@ -79,31 +71,12 @@ async function askServer(message: string, history: HistoryTurn[]): Promise<Serve
       body: JSON.stringify({ message, history, systemInstruction: SYSTEM_INSTRUCTION }),
       signal: AbortSignal.timeout(28000),
     });
-    // Vite/static hosts answer with HTML, not JSON — treat that as "no proxy".
     if (!(res.headers.get('content-type') || '').includes('application/json')) return null;
     return (await res.json()) as ServerReply;
   } catch {
     return null;
   }
 }
-
-/* ── Singleton AI client (browser fallback) ────────────────────────────── */
-let _ai: GoogleGenAI | null = null;
-function getAI(): GoogleGenAI | null {
-  const key = (import.meta as any).env?.VITE_GEMINI_API_KEY as string | undefined;
-  if (!key || key === 'YOUR_GEMINI_API_KEY_HERE' || key.length < 10) return null;
-  // Fail over quickly when a model hangs instead of waiting on the SDK default.
-  if (!_ai) _ai = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 12000 } });
-  return _ai;
-}
-
-/**
- * Gemini retires model IDs (gemini-2.0-flash now 404s). Use the moving
- * "latest" alias so the assistant keeps working, and allow an override.
- */
-const MODEL =
-  ((import.meta as any).env?.VITE_GEMINI_MODEL as string | undefined)?.trim() ||
-  'gemini-3.6-flash';
 
 /* ── Component ────────────────────────────────────────────────────────────── */
 export const ChatAssistant: React.FC = () => {
@@ -153,7 +126,7 @@ export const ChatAssistant: React.FC = () => {
     setLoading(true);
 
     try {
-      // 1. Preferred: server proxy (key never ships to the browser).
+      // Server-side proxy (key stays strictly on the server).
       const proxy = await askServer(text, buildHistory());
       if (proxy?.text) {
         setMessages(prev => [...prev, { id: uid(), role: 'model', text: proxy.text!.trim() }]);
@@ -166,58 +139,24 @@ export const ChatAssistant: React.FC = () => {
         }]);
         return;
       }
-      if (proxy?.error && proxy.error !== 'not_configured') {
-        throw new Error(proxy.detail || proxy.error);
-      }
-      if (proxy?.error === 'not_configured') setServerState('not_configured');
-
-      // 2. Fallback: browser SDK key from the local .env (development only).
-      const ai = getAI();
-      if (!ai) {
+      if (proxy?.error === 'not_configured') {
+        setServerState('not_configured');
         setMessages(prev => [...prev, {
           id: uid(), role: 'model', error: true,
-          text: serverState === 'ready'
-            ? 'The assistant did not respond in time. Please try again.'
-            : 'The assistant is not configured on this deployment. Add GEMINI_API_KEY in Vercel → Settings → Environment Variables, then redeploy.',
+          text: 'The assistant is not configured on this server yet. Set GEMINI_API_KEY in the server environment to enable Aria.',
         }]);
         return;
       }
-
-      // Model IDs get retired without notice, and free tiers hit demand spikes.
-      // Try the configured model first, then the current aliases.
-      const candidates = Array.from(new Set([MODEL, 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']));
-      let reply: string | null = null;
-      let lastError: unknown = null;
-
-      for (const model of candidates) {
-        try {
-          const chat = ai.chats.create({
-            model,
-            config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            maxOutputTokens: 900,
-            // Gemini 3 models spend output budget on internal reasoning;
-            // a help-desk assistant answers faster without it.
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-            history: buildHistory(),
-          });
-          const response = await chat.sendMessage({ message: text });
-          reply = response.text?.trim() || '(no response)';
-          break;
-        } catch (e) {
-          lastError = e;
-        }
+      if (proxy?.error) {
+        throw new Error(proxy.detail || proxy.error);
       }
-
-      if (reply === null) throw lastError ?? new Error('No Gemini model is currently available.');
-      setMessages(prev => [...prev, { id: uid(), role: 'model', text: reply }]);
+      throw new Error('The assistant did not respond in time. Please try again.');
     } catch (err: unknown) {
       const msg = String(err instanceof Error ? err.message : err);
       let userMsg = 'Something went wrong. Please try again.';
       if (/quota|429|rate/i.test(msg)) userMsg = 'Rate limit reached. Please wait a moment and try again.';
       else if (/api.?key|401|403/i.test(msg)) userMsg = 'The assistant could not authenticate. Please check the GEMINI_API_KEY setting.';
-      else if (/404|not found|no longer available|models\//i.test(msg)) userMsg = 'The AI model is unavailable. Set VITE_GEMINI_MODEL (for example gemini-2.5-flash).';
+      else if (/404|not found|no longer available|models\//i.test(msg)) userMsg = 'The AI model is unavailable. Set GEMINI_MODEL on the server (for example gemini-2.5-flash).';
       else if (/503|high demand|overloaded|unavailable/i.test(msg)) userMsg = 'The AI service is busy right now. Please try again in a moment.';
       else if (/network|fetch|failed/i.test(msg)) userMsg = 'Network error. Please check your connection.';
       setMessages(prev => [...prev, { id: uid(), role: 'model', text: userMsg, error: true }]);
@@ -232,8 +171,7 @@ export const ChatAssistant: React.FC = () => {
 
   const resetChat = () => { setMessages([WELCOME]); setInput(''); };
 
-  const hasClientKey = !!getAI();
-  const configured = serverState === 'unknown' || serverState === 'ready' || hasClientKey;
+  const configured = serverState === 'unknown' || serverState === 'ready';
 
   return (
     <>
@@ -242,7 +180,7 @@ export const ChatAssistant: React.FC = () => {
         onClick={() => setOpen(o => !o)}
         aria-label={open ? `Close ${ASSISTANT_NAME}` : `Open ${ASSISTANT_NAME} — application assistant`}
         className={`fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-xl flex items-center justify-center transition-all duration-200 ${
-          open ? 'bg-slate-700 hover:bg-slate-800' : 'bg-[#172b50] hover:bg-[#1f3763]'
+          open ? 'bg-slate-700 hover:bg-slate-800' : 'bg-[#b91c1c] hover:bg-[#991b1b]'
         }`}
       >
         {open ? (
@@ -261,7 +199,7 @@ export const ChatAssistant: React.FC = () => {
           aria-label={`${ASSISTANT_NAME} — Application Assistant`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-[#172b50] shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 bg-[#b91c1c] shrink-0">
             <div className="flex items-center gap-2.5">
               <img src={ASSISTANT_LOGO} alt="" className="w-9 h-9 rounded-xl ring-1 ring-white/15 shrink-0" />
               <div>
@@ -285,7 +223,7 @@ export const ChatAssistant: React.FC = () => {
             {messages.map(msg => (
               <div key={msg.id} className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                  msg.role === 'user' ? 'bg-[#172b50]' : msg.error ? 'bg-rose-100' : 'bg-white'
+                  msg.role === 'user' ? 'bg-[#b91c1c]' : msg.error ? 'bg-rose-100' : 'bg-white'
                 }`}>
                   {msg.role === 'user'
                     ? <User className="w-3.5 h-3.5 text-white" />
@@ -295,7 +233,7 @@ export const ChatAssistant: React.FC = () => {
                 </div>
                 <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed space-y-1 ${
                   msg.role === 'user'
-                    ? 'bg-[#172b50] text-white rounded-tr-sm'
+                    ? 'bg-[#b91c1c] text-white rounded-tr-sm'
                     : msg.error
                     ? 'bg-rose-50 text-rose-800 border border-rose-200 rounded-tl-sm'
                     : 'bg-white text-slate-800 border border-slate-200 shadow-xs rounded-tl-sm'
@@ -334,12 +272,12 @@ export const ChatAssistant: React.FC = () => {
               onKeyDown={handleKey}
               placeholder="Ask about applications, documents…"
               disabled={loading}
-              className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white disabled:opacity-60"
+              className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white disabled:opacity-60"
             />
             <button
               onClick={sendMessage}
               disabled={!input.trim() || loading}
-              className="p-2 bg-[#172b50] hover:bg-[#1f3763] disabled:bg-slate-200 rounded-xl transition-colors shrink-0"
+              className="p-2 bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-slate-200 rounded-xl transition-colors shrink-0"
               aria-label="Send"
             >
               <Send className="w-4 h-4 text-white" />

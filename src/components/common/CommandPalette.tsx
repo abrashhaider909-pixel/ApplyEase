@@ -261,7 +261,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       active ? 'bg-slate-100' : 'bg-white hover:bg-slate-50'
                     }`}
                   >
-                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-[#172b50] text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-[#b91c1c] text-white' : 'bg-slate-100 text-slate-500'}`}>
                       {item.icon}
                     </span>
                     <span className="min-w-0 flex-1">

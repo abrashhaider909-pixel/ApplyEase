@@ -38,7 +38,7 @@ export const AuditLogsView: React.FC = () => {
             placeholder="Search action, actor, or ref #..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
           />
         </div>
       </div>
@@ -79,7 +79,7 @@ export const AuditLogsView: React.FC = () => {
                   </td>
                   <td className="py-3 px-4 whitespace-nowrap">
                     {log.applicationRef ? (
-                      <span className="font-mono font-bold text-[#172b50]">
+                      <span className="font-mono font-bold text-[#b91c1c]">
                         {log.applicationRef}
                       </span>
                     ) : (

@@ -42,9 +42,21 @@ export const FormBuilder: React.FC = () => {
 
   const selectedType = applicationTypes.find((t) => t.id === selectedTypeId) || applicationTypes[0];
 
+  const EMPTY_FORM_TEMPLATE: FormTemplate = {
+    version: 1,
+    title: '',
+    description: '',
+    instructions: '',
+    fields: [],
+    requiredDocuments: [],
+    declarations: [],
+    feeRules: { required: false, amount: 0 }
+  };
+
   // Working copy of formConfig
   const [config, setConfig] = useState<FormTemplate>(() => {
-    return JSON.parse(JSON.stringify(selectedType.draftFormConfig || selectedType.formConfig));
+    const initial = selectedType?.draftFormConfig || selectedType?.formConfig || EMPTY_FORM_TEMPLATE;
+    return JSON.parse(JSON.stringify(initial));
   });
 
   // Keep config in sync when selectedType changes
@@ -198,6 +210,14 @@ export const FormBuilder: React.FC = () => {
     formConfig: config
   };
 
+  if (!selectedType) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+        No services available. Create a service in Services &amp; Workflows first.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -219,7 +239,7 @@ export const FormBuilder: React.FC = () => {
               setNewFormError(null);
               setShowNewForm(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#172b50] bg-orange-50 border border-orange-200 hover:bg-orange-100 rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#b91c1c] bg-orange-50 border border-orange-200 hover:bg-orange-100 rounded-lg transition-colors shadow-xs"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             <span>New form</span>
@@ -233,7 +253,7 @@ export const FormBuilder: React.FC = () => {
           </button>
           <button
             onClick={handlePublish}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Publish Version {selectedType.publishedVersion + 1}</span>
@@ -259,13 +279,13 @@ export const FormBuilder: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleSaveDraft}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-[#172b50] bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-[#b91c1c] bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
             >
               Save draft
             </button>
             <button
               onClick={handlePublish}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg"
             >
               Publish to students
             </button>
@@ -291,7 +311,7 @@ export const FormBuilder: React.FC = () => {
           <select
             value={selectedTypeId}
             onChange={(e) => handleSelectType(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-semibold text-slate-800"
+            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold text-slate-800"
           >
             {applicationTypes.map((t) => (
               <option key={t.id} value={t.id}>
@@ -322,7 +342,7 @@ export const FormBuilder: React.FC = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Eye className="w-3.5 h-3.5 text-[#f4772e]" />
+            <Eye className="w-3.5 h-3.5 text-[#dc2626]" />
             <span>Interactive Student Preview</span>
           </button>
         </div>
@@ -361,7 +381,7 @@ export const FormBuilder: React.FC = () => {
                   type="text"
                   value={config.title}
                   onChange={(e) => setConfig({ ...config, title: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
 
@@ -373,7 +393,7 @@ export const FormBuilder: React.FC = () => {
                   type="text"
                   value={config.description}
                   onChange={(e) => setConfig({ ...config, description: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
 
@@ -385,7 +405,7 @@ export const FormBuilder: React.FC = () => {
                   rows={2}
                   value={config.instructions}
                   onChange={(e) => setConfig({ ...config, instructions: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
             </div>
@@ -406,7 +426,7 @@ export const FormBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddField}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#172b50] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Add Question Field</span>
@@ -421,7 +441,7 @@ export const FormBuilder: React.FC = () => {
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-slate-200/60 pb-2">
                     <span className="text-xs font-bold font-mono text-slate-500">
-                      #{idx + 1} • Key: <span className="text-[#172b50]">{field.id}</span>
+                      #{idx + 1} • Key: <span className="text-[#b91c1c]">{field.id}</span>
                     </span>
 
                     <div className="flex items-center gap-1">
@@ -464,7 +484,7 @@ export const FormBuilder: React.FC = () => {
                         type="text"
                         value={field.label}
                         onChange={(e) => handleUpdateField(idx, { label: e.target.value })}
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                       />
                     </div>
 
@@ -476,7 +496,7 @@ export const FormBuilder: React.FC = () => {
                       <select
                         value={field.type}
                         onChange={(e) => handleUpdateField(idx, { type: e.target.value as any })}
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                       >
                         <option value="text">Single-line Text</option>
                         <option value="textarea">Multi-line Paragraph</option>
@@ -499,7 +519,7 @@ export const FormBuilder: React.FC = () => {
                           onChange={(e) =>
                             handleUpdateField(idx, { autoFillProfileKey: e.target.value as any })
                           }
-                          className="w-full px-3 py-1.5 text-xs bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                         >
                           <option value="name">Full Student Name</option>
                           <option value="registrationNumber">Registration / Enrollment Number</option>
@@ -526,7 +546,7 @@ export const FormBuilder: React.FC = () => {
                             })
                           }
                           placeholder="Option 1, Option 2, Option 3..."
-                          className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                         />
                       </div>
                     )}
@@ -540,7 +560,7 @@ export const FormBuilder: React.FC = () => {
                         type="text"
                         value={field.placeholder || ''}
                         onChange={(e) => handleUpdateField(idx, { placeholder: e.target.value })}
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                       />
                     </div>
 
@@ -553,7 +573,7 @@ export const FormBuilder: React.FC = () => {
                         value={field.helpText || ''}
                         onChange={(e) => handleUpdateField(idx, { helpText: e.target.value })}
                         placeholder="e.g. As stated on passport..."
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                       />
                     </div>
 
@@ -563,7 +583,7 @@ export const FormBuilder: React.FC = () => {
                         id={`req_${field.id}`}
                         checked={field.required}
                         onChange={(e) => handleUpdateField(idx, { required: e.target.checked })}
-                        className="w-4 h-4 text-[#172b50] rounded"
+                        className="w-4 h-4 text-[#b91c1c] rounded"
                       />
                       <label htmlFor={`req_${field.id}`} className="text-xs font-semibold text-slate-800">
                         Mandatory Field
@@ -590,7 +610,7 @@ export const FormBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddDocumentRequirement}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#172b50] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Add Document Requirement</span>
@@ -613,7 +633,7 @@ export const FormBuilder: React.FC = () => {
                         setConfig({ ...config, requiredDocuments: copy });
                       }}
                       placeholder="Document Name (e.g. Identity Proof)"
-                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] font-semibold"
+                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold"
                     />
 
                     <input
@@ -625,7 +645,7 @@ export const FormBuilder: React.FC = () => {
                         setConfig({ ...config, requiredDocuments: copy });
                       }}
                       placeholder="Instructions for student"
-                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                     />
 
                     <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-0.5">
@@ -657,7 +677,7 @@ export const FormBuilder: React.FC = () => {
                             copy[dIdx].maxSizeMB = Math.max(1, Number(e.target.value) || 1);
                             setConfig({ ...config, requiredDocuments: copy });
                           }}
-                          className="w-14 px-1.5 py-1 text-[11px] bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                          className="w-14 px-1.5 py-1 text-[11px] bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                         />
                         MB
                       </label>
@@ -693,7 +713,7 @@ export const FormBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddDeclaration}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#172b50] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Add Declaration</span>
@@ -711,7 +731,7 @@ export const FormBuilder: React.FC = () => {
                       copy[declIdx] = e.target.value;
                       setConfig({ ...config, declarations: copy });
                     }}
-                    className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50]"
+                    className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                   />
                   <button
                     type="button"
@@ -745,7 +765,7 @@ export const FormBuilder: React.FC = () => {
                   value={newFormName}
                   onChange={(e) => setNewFormName(e.target.value)}
                   placeholder="e.g. Transcript Request Form"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                 />
               </label>
 
@@ -754,7 +774,7 @@ export const FormBuilder: React.FC = () => {
                 <select
                   value={newFormTarget}
                   onChange={(e) => setNewFormTarget(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                 >
                   {applicationTypes.map(type => (
                     <option key={type.id} value={type.id}>{type.title}</option>
@@ -772,7 +792,7 @@ export const FormBuilder: React.FC = () => {
                   rows={2}
                   value={newFormDescription}
                   onChange={(e) => setNewFormDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                 />
               </label>
 
@@ -790,7 +810,7 @@ export const FormBuilder: React.FC = () => {
               </button>
               <button
                 onClick={handleCreateForm}
-                className="px-3.5 py-2 text-xs font-bold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg"
+                className="px-3.5 py-2 text-xs font-bold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg"
               >
                 Create form
               </button>

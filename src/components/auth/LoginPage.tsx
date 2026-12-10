@@ -1,11 +1,7 @@
 import React, { useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
-import { ApplyEaseLogo } from '../common/ApplyEaseLogo';
 import {
   ShieldCheck,
-  Lock,
-  Mail,
-  ArrowRight,
   Eye,
   EyeOff,
   AlertCircle,
@@ -44,177 +40,136 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-between selection:bg-orange-500/20 selection:text-orange-950 font-sans">
-      {/* Top Header */}
-      <header className="bg-[#172b50] text-white py-2.5 px-4 sm:px-8 border-b border-white/10">
+    <div className="min-h-screen relative flex flex-col justify-between selection:bg-red-500/20 selection:text-red-950 font-sans overflow-hidden">
+      {/* Full-bleed MCS Campus Background Image */}
+      <div className="fixed inset-0 -z-10">
+        <img
+          src="/assets/aistudio/image_fc9e6a00.png"
+          alt="MCS Campus"
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-900/35 via-slate-900/25 to-red-950/45" />
+      </div>
+
+      {/* Top Subtle Verification Action */}
+      <header className="relative z-10 py-3 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold tracking-wide">MCS</span>
-            <span className="text-slate-400">|</span>
-            <span className="text-slate-300">Central Academic & Administrative Clearance Portal</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/90 text-red-900 shadow-sm border border-red-100">
+            <img
+              src="/assets/aistudio/image_1d90d69f.png"
+              alt="MCS Logo"
+              className="w-5 h-5 rounded-full object-contain shrink-0"
+            />
+            <span className="font-bold tracking-wide">MCS</span>
+            <span className="text-red-300">|</span>
+            <span className="text-slate-700 font-medium hidden sm:inline">
+              Central Academic &amp; Administrative Clearance Portal
+            </span>
           </div>
-          <div className="flex items-center gap-4">
-            {onPublicVerifyClick && (
-              <button
-                onClick={onPublicVerifyClick}
-                className="inline-flex items-center gap-1.5 text-xs text-orange-300 hover:text-white font-medium transition-colors"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Verify Issued Document</span>
-              </button>
-            )}
-          </div>
+
+          {onPublicVerifyClick && (
+            <button
+              onClick={onPublicVerifyClick}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-xs text-red-800 font-semibold shadow-sm border border-red-100 transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-red-600" />
+              <span>Verify Issued Document</span>
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Main Single Login Card */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-        <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-          {/* Left Hero Panel (5 cols) */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#172b50] via-[#1b3461] to-[#0c172c] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-            <div className="relative z-10 space-y-6">
-              {/* Logo Lockup */}
-              <div className="bg-white/10 backdrop-blur-md p-3.5 rounded-2xl inline-flex items-center gap-3 border border-white/15">
-                <img
-                  src="/assets/aistudio/image_133404a9.png"
-                  alt="ApplyEase Brand Identity"
-                  className="w-10 h-10 object-contain rounded shrink-0 bg-white p-1"
+      {/* Centered Translucent Login Card (matching reference layout) */}
+      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-[390px] rounded-2xl bg-slate-800/72 backdrop-blur-md border border-white/20 shadow-2xl px-8 py-9 text-white">
+          {/* Centered Logo & Brand */}
+          <div className="flex flex-col items-center text-center mb-7">
+            <div className="w-16 h-16 rounded-full bg-white p-1 shadow-lg mb-3 flex items-center justify-center">
+              <img
+                src="/assets/aistudio/image_1d90d69f.png"
+                alt="ApplyEase Brand Identity"
+                className="w-full h-full object-contain rounded-full"
+              />
+            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
+              Apply<span className="text-red-400">Ease</span>
+            </h1>
+            <p className="text-[11px] text-white/75 mt-1 tracking-wide">
+              University Administrative Clearance Portal
+            </p>
+          </div>
+
+          {error && (
+            <div className="mb-4 bg-red-950/85 border border-red-400/50 text-red-100 text-xs p-3 rounded-lg flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-300 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-white/95 block">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@university.edu"
+                className="w-full px-3.5 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 rounded-md border border-white/30 focus:outline-none focus:ring-2 focus:ring-red-500 shadow-inner"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-white/95 block">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 rounded-md border border-white/30 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono shadow-inner"
                 />
-                <div>
-                  <span className="text-lg font-extrabold tracking-tight text-white block leading-tight font-sans">
-                    Apply<span className="text-[#f4772e]">Ease</span>
-                  </span>
-                  <span className="text-[10px] text-slate-300 font-mono tracking-wider uppercase block">
-                    University Workflow Platform
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <h2 className="text-2xl font-extrabold tracking-tight text-white leading-tight">
-                  One Portal for Every University Process
-                </h2>
-                <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  Students, staff, and administrators — all in one place.
-                </p>
-              </div>
-
-              {/* Feature highlights */}
-              <div className="space-y-2.5">
-                {[
-                  { icon: '📋', label: 'Dynamic application forms for every service' },
-                  { icon: '🔄', label: 'Multi-stage workflow with SLA tracking' },
-                  { icon: '✍️', label: 'Electronic signatures & official seals' },
-                  { icon: '🛡️', label: 'QR-verified tamper-proof certificates' },
-                  { icon: '📊', label: 'Live audit trail & compliance dashboard' },
-                ].map((f) => (
-                  <div key={f.label} className="flex items-center gap-3 text-xs text-slate-200">
-                    <span className="text-base leading-none shrink-0">{f.icon}</span>
-                    <span>{f.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 text-[11px] text-slate-400 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Session Secured with TLS 1.3 & Role-Based Access Control</span>
-            </div>
-          </div>
-
-          {/* Right Single Login Form Panel (7 cols) */}
-          <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between space-y-6">
-            <div>
-              <div className="mb-6">
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-                  Sign In
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Enter your assigned university email and password to continue.
-                </p>
-              </div>
-
-              {error && (
-                <div className="mb-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs p-3 rounded-xl flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {/* Single Login Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 block">
-                    Email Address:
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@university.edu"
-                      className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Password:
-                    </label>
-                  </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      className="w-full pl-9 pr-10 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                
                 <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-3 px-4 text-xs font-bold text-white bg-[#172b50] hover:bg-[#1f3763] disabled:bg-slate-400 rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2"
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Verifying Credentials…</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Sign In to ApplyEase</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
-              </form>
+              </div>
             </div>
 
-            
-          </div>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full mt-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-red-800/60 rounded-md transition-colors shadow-md flex items-center justify-center gap-2"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying Credentials…</span>
+                </>
+              ) : (
+                <span>Login</span>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-[11px] text-white/80">
+            ApplyEase · MCS Records Office
+          </p>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="py-4 text-center text-xs text-slate-500">
-        ApplyEase · MCS Records Office · records@mcs.edu
+      {/* Subtle Footer Spacer */}
+      <footer className="relative z-10 py-3 text-center text-[11px] text-white/80 drop-shadow">
+        MCS · records@mcs.edu
       </footer>
     </div>
   );

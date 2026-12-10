@@ -197,7 +197,7 @@ export default function App() {
   if (!isAuthenticated) {
     if (showPublicVerify) {
       return (
-        <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+        <div className="min-h-screen bg-gradient-to-b from-red-50/60 via-white to-red-50/40 flex flex-col justify-between">
           <Toaster />
           <header className="bg-white border-b border-slate-200 py-3 px-6">
             <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -234,7 +234,7 @@ export default function App() {
   // 2. Authenticated: public verifier opened from a QR link or the navbar.
   if (showPublicVerify) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+      <div className="min-h-screen bg-gradient-to-b from-red-50/60 via-white to-red-50/40 flex flex-col justify-between">
         <Toaster />
         <header className="bg-white border-b border-slate-200 py-3 px-6">
           <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -269,7 +269,7 @@ export default function App() {
 
   // 3. Authenticated: Render Main Application Workspace
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" data-current-tab={currentTab}>
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-red-50/60 via-white to-red-50/40 text-slate-900" data-current-tab={currentTab}>
       {/* Top 3-Zone Navigation */}
       <Navbar
         currentTab={currentTab}
@@ -288,8 +288,8 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Thin progress rail while the first cloud hydration is running */}
         {isHydrating && (
-          <div className="fixed top-16 left-0 right-0 z-40 h-0.5 bg-slate-200 overflow-hidden" aria-hidden="true">
-            <div className="h-full w-1/3 bg-[#f4772e] animate-[hydrate_1.1s_ease-in-out_infinite]" />
+          <div className="fixed top-16 left-0 right-0 z-40 h-0.5 bg-red-100 overflow-hidden" aria-hidden="true">
+            <div className="h-full w-1/3 bg-[#dc2626] animate-[hydrate_1.1s_ease-in-out_infinite]" />
           </div>
         )}
         <motion.div

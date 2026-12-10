@@ -172,7 +172,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                 onClick={() => (item.id < step || canContinueFromStep1 ? setStep(item.id) : null)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${
                   active
-                    ? 'bg-[#172b50] text-white'
+                    ? 'bg-[#b91c1c] text-white'
                     : done
                       ? 'bg-emerald-50 text-emerald-700'
                       : 'bg-slate-100 text-slate-500'
@@ -198,7 +198,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                 value={subject}
                 onChange={event => setSubject(event.target.value)}
                 placeholder="e.g. Permission to sit a missed mid-term examination"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#172b50]/20 focus:border-[#172b50] outline-none"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#b91c1c]/20 focus:border-[#b91c1c] outline-none"
                 maxLength={90}
               />
               <div className="flex items-center justify-between mt-1">
@@ -213,7 +213,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                 <select
                   value={category}
                   onChange={event => setCategory(event.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-[#172b50]/20 focus:border-[#172b50] outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-[#b91c1c]/20 focus:border-[#b91c1c] outline-none"
                 >
                   {CATEGORIES.map(item => (
                     <option key={item.value} value={item.value}>{item.label}</option>
@@ -226,7 +226,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                   type="date"
                   value={neededBy}
                   onChange={event => setNeededBy(event.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#172b50]/20 focus:border-[#172b50] outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#b91c1c]/20 focus:border-[#b91c1c] outline-none"
                 />
               </div>
             </div>
@@ -240,7 +240,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                 onChange={event => setStatement(event.target.value)}
                 rows={6}
                 placeholder="Write in your own words. Include dates, course codes, or any detail the officer will need to decide."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#172b50]/20 focus:border-[#172b50] outline-none resize-y"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#b91c1c]/20 focus:border-[#b91c1c] outline-none resize-y"
                 maxLength={2000}
               />
               <div className="flex items-center justify-between mt-1">
@@ -262,7 +262,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                 if (event.dataTransfer.files?.length) void addFiles(event.dataTransfer.files);
               }}
               className={`rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
-                dragging ? 'border-[#172b50] bg-slate-50' : 'border-slate-300 bg-slate-50/60'
+                dragging ? 'border-[#b91c1c] bg-slate-50' : 'border-slate-300 bg-slate-50/60'
               }`}
             >
               <div className="w-11 h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center mx-auto mb-3">
@@ -275,7 +275,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg"
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg"
               >
                 <Paperclip className="w-3.5 h-3.5" /> Attach documents
               </button>
@@ -362,12 +362,12 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                       key={option.staffId}
                       onClick={() => toggleSignatory(option.staffId)}
                       className={`w-full text-left flex items-center gap-3 p-3 rounded-lg border transition-colors ${
-                        selected ? 'border-[#172b50] bg-slate-50' : 'border-slate-200 hover:border-slate-300'
+                        selected ? 'border-[#b91c1c] bg-slate-50' : 'border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       <span
                         className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                          selected ? 'bg-[#172b50] border-[#172b50] text-white' : 'border-slate-300 bg-white'
+                          selected ? 'bg-[#b91c1c] border-[#b91c1c] text-white' : 'border-slate-300 bg-white'
                         }`}
                       >
                         {selected ? (position <= 9 ? <span className="text-[10px] font-bold">{position}</span> : <Check className="w-3 h-3" />) : null}
@@ -413,7 +413,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
           <button
             onClick={() => setStep((step + 1) as Step)}
             disabled={step === 1 && !canContinueFromStep1}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#172b50] hover:bg-[#1f3763] rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Continue <ArrowRight className="w-3.5 h-3.5" />
           </button>

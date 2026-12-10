@@ -79,7 +79,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-t-4 border-t-[#b91c1c] border-b border-red-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
         {/* Zone 1: Brand */}
         <div className="flex items-center gap-3 shrink-0">
@@ -103,8 +103,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-current={active ? 'page' : undefined}
                 className={`whitespace-nowrap shrink-0 transition-colors py-1 border-b-2 ${
                   active
-                    ? 'text-slate-900 font-semibold border-[#172b50]'
-                    : 'border-transparent hover:text-slate-900'
+                    ? 'text-[#991b1b] font-semibold border-[#b91c1c]'
+                    : 'border-transparent hover:text-[#991b1b]'
                 }`}
               >
                 {link.label}
@@ -133,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {currentUser.role === 'student' && onOpenNewApplication && (
             <button
               onClick={onOpenNewApplication}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#f4772e] hover:bg-[#de6219] rounded-lg transition-colors shadow-xs whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] rounded-lg transition-colors shadow-xs whitespace-nowrap shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               New Application
@@ -200,12 +200,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => onSelectTab(link.tab)}
                     className={`w-full flex items-center justify-between px-5 py-3 text-sm transition-colors ${
                       active
-                        ? 'bg-slate-50 text-[#172b50] font-semibold'
-                        : 'text-slate-700 hover:bg-slate-50'
+                        ? 'bg-red-50 text-[#991b1b] font-semibold'
+                        : 'text-slate-700 hover:bg-red-50/50'
                     }`}
                   >
                     <span>{link.label}</span>
-                    <ChevronRight className={`w-4 h-4 ${active ? 'text-[#f4772e]' : 'text-slate-300'}`} />
+                    <ChevronRight className={`w-4 h-4 ${active ? 'text-[#dc2626]' : 'text-slate-300'}`} />
                   </button>
                 );
               })}

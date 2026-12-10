@@ -186,7 +186,7 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search reference, applicant, registration number…"
-              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#172b50] focus:bg-white"
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
               aria-label="Search applications"
             />
           </div>
@@ -252,7 +252,7 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
                 setStatus('all');
                 setDepartment('all');
               }}
-              className="mt-4 px-3 py-1.5 text-xs font-semibold text-[#172b50] border border-slate-300 rounded-lg hover:bg-slate-50"
+              className="mt-4 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] border border-slate-300 rounded-lg hover:bg-slate-50"
             >
               Reset filters
             </button>
@@ -306,7 +306,7 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
                       </td>
                       <td className={`px-4 py-3 text-xs whitespace-nowrap ${deadline.tone}`}>{deadline.text}</td>
                       <td className="px-4 py-3 text-right">
-                        <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#172b50] group-hover:translate-x-0.5 transition-all inline" />
+                        <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#b91c1c] group-hover:translate-x-0.5 transition-all inline" />
                       </td>
                     </tr>
                   );

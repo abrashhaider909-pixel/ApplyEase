@@ -24,11 +24,11 @@ export const ApplyEaseLogo: React.FC<LogoProps> = ({
 
   return (
     <div className={`flex items-center gap-2.5 select-none ${className}`}>
-      {/* Brand Icon using user-uploaded ApplyEase logo */}
+      {/* Brand Icon */}
       <img
-        src="/assets/aistudio/image_133404a9.png"
+        src="/assets/aistudio/image_1d90d69f.png"
         alt="ApplyEase Brand Identity"
-        className={`${currentSize.img} object-contain rounded-sm shrink-0`}
+        className={`${currentSize.img} object-contain rounded-full shrink-0`}
         referrerPolicy="no-referrer"
         onError={(e) => {
           // Fallback inline SVG if image fails to load
@@ -39,7 +39,7 @@ export const ApplyEaseLogo: React.FC<LogoProps> = ({
 
       {showWordmark && (
         <span className={`font-bold tracking-tight font-sans whitespace-nowrap ${currentSize.text} ${textColor}`}>
-          Apply<span className="text-[#f4772e]">Ease</span>
+          Apply<span className="text-[#dc2626]">Ease</span>
         </span>
       )}
     </div>
