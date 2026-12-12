@@ -66,11 +66,11 @@ export const ApplicationCatalog: React.FC<ApplicationCatalogProps> = ({ onSelect
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Catalog Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
             University Application & Service Catalog
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -111,10 +111,10 @@ export const ApplicationCatalog: React.FC<ApplicationCatalogProps> = ({ onSelect
       {/* Write-your-own application — the fastest route to a custom request */}
       <button
         onClick={onStartCustom}
-        className="w-full text-left rounded-xl border border-[#b91c1c]/20 bg-gradient-to-r from-[#b91c1c] to-[#23406f] p-5 shadow-sm hover:shadow-md transition-all group"
+        className="w-full text-left rounded-xl border border-[#b91c1c]/20 bg-gradient-to-r from-[#b91c1c] to-[#23406f] p-4 sm:p-5 shadow-sm hover:shadow-md transition-all group"
       >
-        <div className="flex items-start gap-4">
-          <div className="w-11 h-11 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ export const ApplicationCatalog: React.FC<ApplicationCatalogProps> = ({ onSelect
       </button>
 
       {/* Grid of Available Application Types */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {filteredTypes.map((type) => {
           const feeReq = type.formConfig.feeRules.required;
           const stageCount = type.workflowDefinition.stages.length;
@@ -144,7 +144,7 @@ export const ApplicationCatalog: React.FC<ApplicationCatalogProps> = ({ onSelect
           return (
             <div
               key={type.id}
-              className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-slate-300 hover:shadow-md transition-all flex flex-col justify-between group"
+              className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs hover:border-slate-300 hover:shadow-md transition-all flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-start justify-between gap-3 mb-3">

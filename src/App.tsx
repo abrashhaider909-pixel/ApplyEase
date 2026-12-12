@@ -22,7 +22,7 @@ import { AdminDashboard } from './components/admin/AdminDashboard';
 import { DocumentVerificationView } from './components/verification/DocumentVerificationView';
 import { Application, ApplicationType } from './types';
 import { ApplyEaseLogo } from './components/common/ApplyEaseLogo';
-import { ShieldCheck, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 /* Heavy administrative workspaces are code-split: the login, dashboards and
    student flows stay in the initial bundle, while designers and the cloud
@@ -76,15 +76,41 @@ export default function App() {
     }
   }, [isAuthenticated, initCloudSync]);
 
-  // Tab navigation state
+  const homeTabForRole = (role: string) =>
+    role === 'student' ? 'student-dashboard' : role === 'staff' ? 'staff-dashboard' : 'admin-dashboard';
+
+  // Tab navigation state (restored across refreshes within the active browser tab session)
   const [currentTab, setCurrentTab] = useState<string>(() => {
-    if (currentUser.role === 'student') return 'student-dashboard';
-    if (currentUser.role === 'staff') return 'staff-dashboard';
-    return 'admin-dashboard';
+    const fallback = homeTabForRole(currentUser.role);
+    if (!isAuthenticated) return fallback;
+    try {
+      const saved = sessionStorage.getItem('applyease_session_tab');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed === 'string' && parsed && parsed !== 'new-application') {
+          return parsed;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return fallback;
   });
 
   // Selected item states
-  const [selectedApp, setSelectedApp] = useState<Application | null>(null);
+  const [selectedApp, setSelectedApp] = useState<Application | null>(() => {
+    if (!isAuthenticated) return null;
+    try {
+      const savedId = sessionStorage.getItem('applyease_session_app_id');
+      if (savedId) {
+        const id = JSON.parse(savedId);
+        return applications.find(app => app.id === id) ?? null;
+      }
+    } catch {
+      /* ignore */
+    }
+    return null;
+  });
   const [selectedAppTypeToApply, setSelectedAppTypeToApply] = useState<ApplicationType | null>(null);
   // Always resolve the selected application from live store data, otherwise the
   // review pane keeps rendering the snapshot it was opened with (stale statuses).
@@ -93,6 +119,40 @@ export default function App() {
     : null;
   const [verificationInitialCode, setVerificationInitialCode] = useState<string>('');
   const [pendingOpenRef, setPendingOpenRef] = useState<string | null>(null);
+
+  const prevAuthStateRef = React.useRef({ isAuthenticated, userId: currentUser.id });
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    try {
+      sessionStorage.setItem('applyease_session_tab', JSON.stringify(currentTab));
+    } catch {
+      /* ignore */
+    }
+  }, [isAuthenticated, currentTab]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    try {
+      if (selectedApp?.id) {
+        sessionStorage.setItem('applyease_session_app_id', JSON.stringify(selectedApp.id));
+      } else {
+        sessionStorage.removeItem('applyease_session_app_id');
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [isAuthenticated, selectedApp]);
+
+  // If a detail tab was restored on refresh without a valid application, return to dashboard
+  useEffect(() => {
+    if ((currentTab === 'application-tracker' || currentTab === 'staff-review') && !activeApp) {
+      setCurrentTab(homeTabForRole(currentUser.role));
+    }
+    if (currentTab === 'new-application' && !selectedAppTypeToApply) {
+      setCurrentTab('application-catalog');
+    }
+  }, [currentTab, activeApp, selectedAppTypeToApply, currentUser.role]);
 
   // A freshly submitted application exists in the store before this component
   // re-renders, so open it as soon as it appears in the list.
@@ -133,14 +193,32 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Reset transient selection and return to role home tab when signing in/out or switching accounts
+  useEffect(() => {
+    const prev = prevAuthStateRef.current;
+    if (prev.isAuthenticated === isAuthenticated && prev.userId === currentUser.id) {
+      return;
+    }
+    prevAuthStateRef.current = { isAuthenticated, userId: currentUser.id };
+    setSelectedApp(null);
+    setSelectedAppTypeToApply(null);
+    setPendingOpenRef(null);
+    if (!isAuthenticated) {
+      setShowPublicVerify(false);
+    }
+    setCurrentTab(homeTabForRole(currentUser.role));
+  }, [isAuthenticated, currentUser.id, currentUser.role]);
+
   // Automatically adjust default view when user switches role via RoleSwitcher
   useEffect(() => {
     if (currentUser.role === 'student') {
       if (
         currentTab === 'staff-dashboard' ||
         currentTab === 'staff-completed' ||
+        currentTab === 'staff-review' ||
         currentTab.startsWith('admin-')
       ) {
+        setSelectedApp(null);
         setCurrentTab('student-dashboard');
       }
     } else if (currentUser.role === 'staff') {
@@ -149,15 +227,19 @@ export default function App() {
         currentTab === 'application-catalog' ||
         currentTab === 'custom-application' ||
         currentTab === 'new-application' ||
+        currentTab === 'application-tracker' ||
         currentTab.startsWith('admin-')
       ) {
+        setSelectedApp(null);
         setCurrentTab('staff-dashboard');
       }
     } else if (currentUser.role === 'admin') {
       if (
         currentTab === 'student-dashboard' ||
-        currentTab === 'staff-dashboard'
+        currentTab === 'staff-dashboard' ||
+        currentTab === 'application-tracker'
       ) {
+        setSelectedApp(null);
         setCurrentTab('admin-dashboard');
       }
     }
@@ -225,7 +307,7 @@ export default function App() {
 
     return (
       <>
-        <LoginPage onPublicVerifyClick={() => setShowPublicVerify(true)} />
+        <LoginPage />
         <Toaster />
       </>
     );
@@ -269,7 +351,7 @@ export default function App() {
 
   // 3. Authenticated: Render Main Application Workspace
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-red-50/60 via-white to-red-50/40 text-slate-900" data-current-tab={currentTab}>
+    <div className="min-h-screen flex flex-col overflow-x-hidden bg-gradient-to-b from-red-50/60 via-white to-red-50/40 text-slate-900" data-current-tab={currentTab}>
       {/* Top 3-Zone Navigation */}
       <Navbar
         currentTab={currentTab}
@@ -285,10 +367,10 @@ export default function App() {
       />
 
       {/* Main Content Area with animated tab transitions */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
         {/* Thin progress rail while the first cloud hydration is running */}
         {isHydrating && (
-          <div className="fixed top-16 left-0 right-0 z-40 h-0.5 bg-red-100 overflow-hidden" aria-hidden="true">
+          <div className="fixed top-14 sm:top-16 left-0 right-0 z-40 h-0.5 bg-red-100 overflow-hidden" aria-hidden="true">
             <div className="h-full w-1/3 bg-[#dc2626] animate-[hydrate_1.1s_ease-in-out_infinite]" />
           </div>
         )}
@@ -411,15 +493,15 @@ export default function App() {
       </main>
 
       {/* Quiet Professional Footer */}
-      <footer className="mt-auto border-t border-slate-200 bg-white py-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2.5">
+      <footer className="mt-auto border-t border-slate-200 bg-white pt-4 pb-16 sm:py-6">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4 text-xs text-slate-500 text-center sm:text-left">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <ApplyEaseLogo size="sm" showWordmark={true} />
-            <span className="text-slate-300">|</span>
-            <span>University Administrative Workflow Automation</span>
+            <span className="text-slate-300 hidden sm:inline">|</span>
+            <span className="text-[11px] sm:text-xs">University Administrative Workflow Automation</span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 text-[11px] sm:text-xs">
             <span className="font-semibold text-slate-700">Apply. Track. Approve. Simplify.</span>
             <span className="text-slate-300">·</span>
             <span>MCS Records Office</span>

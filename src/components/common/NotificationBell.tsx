@@ -47,7 +47,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectAppl
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="fixed right-3 left-3 top-14 sm:absolute sm:inset-auto sm:right-0 sm:top-full mt-1 sm:mt-2 sm:w-96 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-bold text-slate-900">Notifications</h4>

@@ -137,16 +137,16 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
             <span>Administration</span>
             <span aria-hidden="true">·</span>
             <span>Registry</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">All Applications</h1>
+          <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">All Applications</h1>
           <p className="text-xs text-slate-500 mt-1">
             Every filing across the university, with live stage ownership and deadline state.
           </p>
@@ -155,7 +155,7 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
         <button
           onClick={exportCsv}
           disabled={rows.length === 0}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors shadow-xs self-start sm:self-auto"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Export CSV</span>
@@ -163,23 +163,23 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
       </div>
 
       {/* Summary strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         {[
           { label: 'Matching filings', value: rows.length, tone: 'text-slate-900' },
           { label: 'Overdue in view', value: overdueCount, tone: overdueCount ? 'text-rose-700' : 'text-slate-900' },
           { label: 'Departments involved', value: departments.length, tone: 'text-slate-900' },
           { label: 'Completed in view', value: rows.filter(a => a.status === 'completed').length, tone: 'text-emerald-700' }
         ].map(metric => (
-          <div key={metric.label} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+          <div key={metric.label} className="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 shadow-xs">
             <div className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">{metric.label}</div>
-            <div className={`text-xl font-bold font-mono tabular-nums mt-1 ${metric.tone}`}>{metric.value}</div>
+            <div className={`text-lg sm:text-xl font-bold font-mono tabular-nums mt-1 ${metric.tone}`}>{metric.value}</div>
           </div>
         ))}
       </div>
 
       {/* Toolbar */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs">
-        <div className="p-4 flex flex-col lg:flex-row lg:items-center gap-3 border-b border-slate-100">
+        <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3 border-b border-slate-100">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -259,7 +259,7 @@ export const ApplicationRegistry: React.FC<ApplicationRegistryProps> = ({ onSele
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="w-full min-w-[680px] text-left">
               <thead>
                 <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
                   <th className="px-4 py-2.5 font-bold">Reference</th>

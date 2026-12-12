@@ -107,16 +107,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-slate-500 mb-1">
             <span>University Administration Center</span>
             <span aria-hidden="true">·</span>
             <span>Office of the Registrar</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">
             Institutional Operations & SLA Analytics
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -147,67 +147,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* 5 Executive Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500">
             <span>Total Applications</span>
-            <FileText className="w-4 h-4 text-slate-400" />
+            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {total}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">University-wide filings</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1">University-wide filings</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-blue-600">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-blue-600">
             <span>In Processing</span>
-            <Clock className="w-4 h-4" />
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-blue-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-blue-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {inProgress}
           </div>
-          <p className="text-[11px] text-blue-700 mt-1">Active in stage queues</p>
+          <p className="text-[10px] sm:text-[11px] text-blue-700 mt-0.5 sm:mt-1">Active in stage queues</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-rose-600">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-rose-600">
             <span>Overdue / Escalated</span>
-            <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-rose-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-rose-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {overdue}
           </div>
-          <p className="text-[11px] text-rose-700 mt-1">SLA warning triggered</p>
+          <p className="text-[10px] sm:text-[11px] text-rose-700 mt-0.5 sm:mt-1">SLA warning triggered</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-emerald-600">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-emerald-600">
             <span>SLA Compliance</span>
-            <TrendingUp className="w-4 h-4" />
+            <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-emerald-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-emerald-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {slaCompliancePct}%
           </div>
-          <p className="text-[11px] text-emerald-700 mt-1">On-time processing rate</p>
+          <p className="text-[10px] sm:text-[11px] text-emerald-700 mt-0.5 sm:mt-1">On-time processing rate</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-600">
             <span>Documents Issued</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {completed}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Signed & sealed orders</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 sm:mt-1">Signed & sealed orders</p>
         </div>
       </div>
 
       {/* Cross-Department Workload & Recent Filings Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Department Processing Volume */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-[#b91c1c]" />
@@ -251,7 +251,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
         {/* Recent Applications Monitor */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <FileText className="w-4 h-4 text-[#b91c1c]" />
@@ -315,7 +315,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </button>
 
       {/* Live activity stream */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Activity className="w-4 h-4 text-[#b91c1c]" />

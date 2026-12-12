@@ -70,13 +70,13 @@ export const DocumentVerificationView: React.FC<DocumentVerificationViewProps> =
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="text-center space-y-2">
-        <div className="w-12 h-12 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center mx-auto text-emerald-700 shadow-xs">
-          <ShieldCheck className="w-6 h-6" />
+        <div className="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center mx-auto text-emerald-700 shadow-xs">
+          <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+        <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">
           Public Document Authenticity & Verification Portal
         </h1>
         <p className="text-xs text-slate-500 max-w-lg mx-auto">
@@ -85,7 +85,7 @@ export const DocumentVerificationView: React.FC<DocumentVerificationViewProps> =
       </div>
 
       {/* Verification Code Search Input */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs">
         <form onSubmit={handleSearch} className="flex flex-col sm:flex-row items-center gap-3">
           <div className="relative flex-1 w-full">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />

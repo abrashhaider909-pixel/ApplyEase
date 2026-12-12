@@ -175,15 +175,15 @@ export const SlaComplianceReport: React.FC = () => {
   ] as const;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Faculty SLA Compliance</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900">Faculty SLA Compliance</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Generated automatically from live workflow deadlines · refreshed {generatedAt.toLocaleTimeString()}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setTick(value => value + 1)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
@@ -206,7 +206,7 @@ export const SlaComplianceReport: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {cards.map(card => {
           const Icon = card.icon;
           const tone =
@@ -218,11 +218,11 @@ export const SlaComplianceReport: React.FC = () => {
                   ? 'text-sky-600 bg-sky-50'
                   : 'text-slate-600 bg-slate-100';
           return (
-            <div key={card.label} className="bg-white rounded-xl border border-slate-200 p-4">
+            <div key={card.label} className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4">
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${tone}`}>
                 <Icon className="w-4 h-4" />
               </div>
-              <p className="text-2xl font-bold text-slate-900 mt-3">{card.value}</p>
+              <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-2.5 sm:mt-3">{card.value}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">{card.label}</p>
             </div>
           );
@@ -280,8 +280,8 @@ export const SlaComplianceReport: React.FC = () => {
                 </button>
 
                 {expanded === row.staffId && (
-                  <div className="px-4 pb-3 bg-slate-50/70">
-                    <table className="w-full text-left">
+                  <div className="px-4 pb-3 bg-slate-50/70 overflow-x-auto">
+                    <table className="w-full min-w-[460px] text-left">
                       <thead>
                         <tr className="text-[10px] uppercase tracking-wide text-slate-500">
                           <th className="py-2 font-semibold">Reference</th>
@@ -317,7 +317,7 @@ export const SlaComplianceReport: React.FC = () => {
           <p className="text-[11px] text-slate-500 mt-0.5">Includes officers who are currently on time.</p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[580px] text-left text-xs">
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-2 font-semibold">Officer</th>

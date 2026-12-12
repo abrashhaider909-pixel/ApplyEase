@@ -72,34 +72,34 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Student Welcome Header Banner */}
-      <div className="bg-gradient-to-r from-[#b91c1c] to-[#991b1b] rounded-2xl p-6 text-white shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <div className="bg-gradient-to-r from-[#b91c1c] to-[#991b1b] rounded-2xl p-4 sm:p-6 text-white shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5 sm:gap-4">
+        <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 w-full">
           {/* Profile avatar */}
           {currentUser.avatarUrl ? (
             <img
               src={currentUser.avatarUrl}
               alt={currentUser.name}
-              className="w-14 h-14 rounded-full object-cover border-2 border-white/30 shrink-0"
+              className="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-white/30 shrink-0"
             />
           ) : (
-            <div className="w-14 h-14 rounded-full bg-white/15 border-2 border-white/30 flex items-center justify-center shrink-0 text-lg font-bold text-white select-none">
+            <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-white/15 border-2 border-white/30 flex items-center justify-center shrink-0 text-sm sm:text-lg font-bold text-white select-none">
               {currentUser.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
             </div>
           )}
-          <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-red-100 mb-1">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-red-100 mb-0.5 sm:mb-1">
               <span>Student Portal</span>
               <span aria-hidden="true">·</span>
-              <span>{currentUser.department}</span>
+              <span className="truncate">{currentUser.department}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono">{currentUser.registrationNumber}</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-lg sm:text-2xl font-bold tracking-tight leading-snug">
               Welcome back, {currentUser.name}
             </h1>
-            <p className="text-sm text-red-100 mt-1 max-w-xl">
+            <p className="text-xs sm:text-sm text-red-100 mt-1 max-w-xl leading-relaxed">
               Track submitted applications in real-time, respond to verification notes, and download official electronically signed university documents.
             </p>
           </div>
@@ -107,7 +107,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         <button
           onClick={onOpenNewApplication}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#991b1b] bg-white hover:bg-red-50 rounded-xl transition-colors shadow-sm whitespace-nowrap shrink-0"
+          className="w-full md:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#991b1b] bg-white hover:bg-red-50 rounded-xl transition-colors shadow-sm whitespace-nowrap shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
           Create New Application
@@ -136,49 +136,49 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       )}
 
       {/* 4 Quantitative Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 text-[11px] sm:text-xs font-medium">
             <span>Total Submitted</span>
-            <FileText className="w-4 h-4 text-slate-400" />
+            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {totalCount}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Across all semesters</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1">Across all semesters</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-blue-600 text-xs font-medium">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-blue-600 text-[11px] sm:text-xs font-medium">
             <span>In Processing</span>
-            <Clock className="w-4 h-4" />
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-blue-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-blue-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {pendingCount}
           </div>
-          <p className="text-[11px] text-blue-700 mt-1">Active in workflow stages</p>
+          <p className="text-[10px] sm:text-[11px] text-blue-700 mt-0.5 sm:mt-1">Active in workflow stages</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-amber-600 text-xs font-medium">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-amber-600 text-[11px] sm:text-xs font-medium">
             <span>Action Required</span>
-            <AlertCircle className="w-4 h-4" />
+            <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-amber-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-amber-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {actionRequiredCount}
           </div>
-          <p className="text-[11px] text-amber-700 mt-1">Pending student response</p>
+          <p className="text-[10px] sm:text-[11px] text-amber-700 mt-0.5 sm:mt-1">Pending student response</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-emerald-600 text-xs font-medium">
-            <span>Official Documents</span>
-            <CheckCircle2 className="w-4 h-4" />
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-emerald-600 text-[11px] sm:text-xs font-medium">
+            <span>Official Docs</span>
+            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           </div>
-          <div className="text-2xl font-bold text-emerald-900 mt-2 font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-emerald-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
             {completedCount}
           </div>
-          <p className="text-[11px] text-emerald-700 mt-1">Signed & ready for PDF download</p>
+          <p className="text-[10px] sm:text-[11px] text-emerald-700 mt-0.5 sm:mt-1">Signed & ready for PDF</p>
         </div>
       </div>
 
@@ -271,7 +271,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div
                   key={app.id}
                   onClick={() => onSelectApplication(app)}
-                  className="p-4 sm:p-5 hover:bg-slate-50/80 transition-colors cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="p-3.5 sm:p-5 hover:bg-slate-50/80 transition-colors cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -292,7 +292,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </span>
                     </div>
 
-                    <h3 className="text-base font-semibold text-slate-900 truncate">
+                    <h3 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
                       {app.applicationTypeTitle}
                     </h3>
 

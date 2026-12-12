@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
 import { toast } from '../../lib/toast';
 import { ApplicationType, FormFieldDefinition, DocumentRequirement, FormTemplate } from '../../types';
@@ -58,13 +58,39 @@ export const FormBuilder: React.FC = () => {
     const initial = selectedType?.draftFormConfig || selectedType?.formConfig || EMPTY_FORM_TEMPLATE;
     return JSON.parse(JSON.stringify(initial));
   });
+  const lastLoadedSourceRef = useRef<string>(
+    JSON.stringify(selectedType?.draftFormConfig || selectedType?.formConfig || EMPTY_FORM_TEMPLATE)
+  );
+
+  // Keep selected service and working copy synced when catalog hydrates or deletes
+  useEffect(() => {
+    if (applicationTypes.length === 0) return;
+    const target = applicationTypes.find((t) => t.id === selectedTypeId);
+    if (!target) {
+      const first = applicationTypes[0];
+      const nextSource = first.draftFormConfig || first.formConfig;
+      setSelectedTypeId(first.id);
+      setConfig(JSON.parse(JSON.stringify(nextSource)));
+      lastLoadedSourceRef.current = JSON.stringify(nextSource);
+      return;
+    }
+    const latestSource = target.draftFormConfig || target.formConfig;
+    const latestJson = JSON.stringify(latestSource);
+    if (JSON.stringify(config) === lastLoadedSourceRef.current && latestJson !== lastLoadedSourceRef.current) {
+      setConfig(JSON.parse(latestJson));
+      lastLoadedSourceRef.current = latestJson;
+    }
+  }, [applicationTypes, selectedTypeId, config]);
 
   // Keep config in sync when selectedType changes
   const handleSelectType = (typeId: string) => {
     setSelectedTypeId(typeId);
     const target = applicationTypes.find((t) => t.id === typeId);
     if (target) {
-      setConfig(JSON.parse(JSON.stringify(target.draftFormConfig || target.formConfig)));
+      const nextSource = target.draftFormConfig || target.formConfig;
+      const nextJson = JSON.stringify(nextSource);
+      setConfig(JSON.parse(nextJson));
+      lastLoadedSourceRef.current = nextJson;
     }
   };
 
@@ -150,6 +176,7 @@ export const FormBuilder: React.FC = () => {
   };
 
   const handleSaveDraft = () => {
+    lastLoadedSourceRef.current = JSON.stringify(config);
     saveFormTemplateDraft(selectedType.id, config);
     setSaveNotice('Draft saved successfully! You can test it in the Preview tab.');
     setTimeout(() => setSaveNotice(null), 4000);
@@ -161,10 +188,12 @@ export const FormBuilder: React.FC = () => {
       return;
     }
     const nextVersion = selectedType.publishedVersion + 1;
+    const publishedConfig = { ...config, version: nextVersion };
+    lastLoadedSourceRef.current = JSON.stringify(publishedConfig);
     publishFormTemplate(selectedType.id, config);
     // Mirror what the store just published, otherwise the auto-save effect sees
     // a version mismatch and immediately creates a fresh draft.
-    setConfig({ ...config, version: nextVersion });
+    setConfig(publishedConfig);
     setSaveNotice(`Version ${nextVersion} published successfully! Past applications retain Version ${selectedType.publishedVersion}.`);
     setTimeout(() => setSaveNotice(null), 5000);
   };
@@ -194,6 +223,7 @@ export const FormBuilder: React.FC = () => {
       feeRules: { required: false, amount: 0 }
     };
 
+    lastLoadedSourceRef.current = JSON.stringify(template);
     saveFormTemplateDraft(target.id, template);
     setSelectedTypeId(target.id);
     setConfig(template);
@@ -219,11 +249,11 @@ export const FormBuilder: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
             Dynamic Application Form Builder
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -232,28 +262,28 @@ export const FormBuilder: React.FC = () => {
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               setNewFormTarget(selectedTypeId);
               setNewFormError(null);
               setShowNewForm(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#b91c1c] bg-orange-50 border border-orange-200 hover:bg-orange-100 rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#b91c1c] bg-orange-50 border border-orange-200 hover:bg-orange-100 rounded-lg transition-colors shadow-xs"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             <span>New form</span>
           </button>
           <button
             onClick={handleSaveDraft}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors shadow-xs"
           >
             <Save className="w-3.5 h-3.5 text-slate-500" />
             <span>Save Draft</span>
           </button>
           <button
             onClick={handlePublish}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Publish Version {selectedType.publishedVersion + 1}</span>
@@ -303,15 +333,15 @@ export const FormBuilder: React.FC = () => {
       )}
 
       {/* Application Type Selector & Tab Switcher Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
           <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
             Selected Application:
           </label>
           <select
             value={selectedTypeId}
             onChange={(e) => handleSelectType(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold text-slate-800"
+            className="w-full sm:w-auto px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold text-slate-800"
           >
             {applicationTypes.map((t) => (
               <option key={t.id} value={t.id}>
@@ -322,10 +352,10 @@ export const FormBuilder: React.FC = () => {
         </div>
 
         {/* Editor vs Preview Mode Switch */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium">
           <button
             onClick={() => setActiveTab('editor')}
-            className={`px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-none px-3 py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'editor'
                 ? 'bg-white text-slate-900 font-semibold shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -336,7 +366,7 @@ export const FormBuilder: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('preview')}
-            className={`px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-none px-3 py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'preview'
                 ? 'bg-white text-slate-900 font-semibold shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -412,8 +442,8 @@ export const FormBuilder: React.FC = () => {
           </div>
 
           {/* Dynamic Fields List */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Configured Form Fields ({config.fields.length})
@@ -426,7 +456,7 @@ export const FormBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddField}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors shrink-0"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Add Question Field</span>
@@ -596,8 +626,8 @@ export const FormBuilder: React.FC = () => {
           </div>
 
           {/* Required Supporting Documents Section */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Required Document Credentials ({config.requiredDocuments.length})
@@ -610,7 +640,7 @@ export const FormBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddDocumentRequirement}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors shrink-0"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Add Document Requirement</span>
@@ -628,9 +658,13 @@ export const FormBuilder: React.FC = () => {
                       type="text"
                       value={docReq.name}
                       onChange={(e) => {
-                        const copy = [...config.requiredDocuments];
-                        copy[dIdx].name = e.target.value;
-                        setConfig({ ...config, requiredDocuments: copy });
+                        const val = e.target.value;
+                        setConfig((prev) => ({
+                          ...prev,
+                          requiredDocuments: prev.requiredDocuments.map((d, idx) =>
+                            idx === dIdx ? { ...d, name: val } : d
+                          )
+                        }));
                       }}
                       placeholder="Document Name (e.g. Identity Proof)"
                       className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold"
@@ -640,9 +674,13 @@ export const FormBuilder: React.FC = () => {
                       type="text"
                       value={docReq.description}
                       onChange={(e) => {
-                        const copy = [...config.requiredDocuments];
-                        copy[dIdx].description = e.target.value;
-                        setConfig({ ...config, requiredDocuments: copy });
+                        const val = e.target.value;
+                        setConfig((prev) => ({
+                          ...prev,
+                          requiredDocuments: prev.requiredDocuments.map((d, idx) =>
+                            idx === dIdx ? { ...d, description: val } : d
+                          )
+                        }));
                       }}
                       placeholder="Instructions for student"
                       className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
@@ -652,9 +690,12 @@ export const FormBuilder: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const copy = [...config.requiredDocuments];
-                          copy[dIdx].required = !copy[dIdx].required;
-                          setConfig({ ...config, requiredDocuments: copy });
+                          setConfig((prev) => ({
+                            ...prev,
+                            requiredDocuments: prev.requiredDocuments.map((d, idx) =>
+                              idx === dIdx ? { ...d, required: !d.required } : d
+                            )
+                          }));
                         }}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                           docReq.required
@@ -673,9 +714,13 @@ export const FormBuilder: React.FC = () => {
                           min={1}
                           value={docReq.maxSizeMB}
                           onChange={(e) => {
-                            const copy = [...config.requiredDocuments];
-                            copy[dIdx].maxSizeMB = Math.max(1, Number(e.target.value) || 1);
-                            setConfig({ ...config, requiredDocuments: copy });
+                            const maxMB = Math.max(1, Number(e.target.value) || 1);
+                            setConfig((prev) => ({
+                              ...prev,
+                              requiredDocuments: prev.requiredDocuments.map((d, idx) =>
+                                idx === dIdx ? { ...d, maxSizeMB: maxMB } : d
+                              )
+                            }));
                           }}
                           className="w-14 px-1.5 py-1 text-[11px] bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                         />
@@ -702,8 +747,8 @@ export const FormBuilder: React.FC = () => {
           </div>
 
           {/* Declarations Section */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Mandatory Declarations & Consents ({config.declarations.length})
@@ -713,7 +758,7 @@ export const FormBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddDeclaration}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#b91c1c] bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors shrink-0"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Add Declaration</span>
@@ -727,16 +772,20 @@ export const FormBuilder: React.FC = () => {
                     type="text"
                     value={decl}
                     onChange={(e) => {
-                      const copy = [...config.declarations];
-                      copy[declIdx] = e.target.value;
-                      setConfig({ ...config, declarations: copy });
+                      const val = e.target.value;
+                      setConfig((prev) => ({
+                        ...prev,
+                        declarations: prev.declarations.map((item, idx) =>
+                          idx === declIdx ? val : item
+                        )
+                      }));
                     }}
-                    className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                   />
                   <button
                     type="button"
                     onClick={() => handleDeleteDeclaration(declIdx)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors"
+                    className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -748,10 +797,10 @@ export const FormBuilder: React.FC = () => {
       )}
 
       {showNewForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm animate-[overlay-in_120ms_ease-out]" onClick={() => setShowNewForm(false)} />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 animate-[palette-in_140ms_ease-out]">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 animate-[palette-in_140ms_ease-out] max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-200">
               <h2 className="text-sm font-bold text-slate-900">Create a new form</h2>
               <button onClick={() => setShowNewForm(false)} className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg">
                 <X className="w-4 h-4" />

@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Application, SignatureAsset, StampAsset, UploadedDocument } from '../../types';
 import { useApplyEaseStore, isCloudConfigured } from '../../lib/store';
+import { toast } from '../../lib/toast';
+import { customDocumentTemplate, isCustomApplication } from '../../lib/customApplication';
 import { StatusBadge } from '../common/StatusBadge';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { DocumentPreview } from '../common/DocumentPreview';
 import { buildIssuedDocumentPdf } from '../../lib/issuedDocument';
 import { PDF_RENDER_VERSION } from '../../lib/officialPdf';
@@ -82,6 +85,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
 
   // Modal for signature & stamp confirmation
   const [showSignModal, setShowSignModal] = useState(false);
+  const [showRejectConfirm, setShowRejectConfirm] = useState(false);
   const [explicitConsent, setExplicitConsent] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -128,21 +132,21 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
       setShowSignModal(false);
       onDecisionCompleted();
     } catch (e: any) {
-      alert('Error advancing workflow: ' + e.message);
+      toast('error', 'Error advancing workflow', e?.message || 'Could not approve stage.');
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const handleReject = async () => {
+  const handleReject = () => {
     if (!decisionNotes.trim()) {
-      alert('Mandatory explanation note is required for rejecting an application.');
+      toast('warning', 'Explanation required', 'Mandatory explanation note is required for rejecting an application.');
       return;
     }
-    if (!confirm('Are you certain you wish to reject this application? This is an auditable action.')) {
-      return;
-    }
+    setShowRejectConfirm(true);
+  };
 
+  const confirmReject = async () => {
     setIsProcessing(true);
     try {
       await processStageDecision({
@@ -150,7 +154,10 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
         action: 'reject',
         decisionNotes: decisionNotes.trim()
       });
+      setShowRejectConfirm(false);
       onDecisionCompleted();
+    } catch (e: any) {
+      toast('error', 'Could not reject application', e?.message || 'Unexpected error.');
     } finally {
       setIsProcessing(false);
     }
@@ -158,7 +165,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
 
   const handleRequestCorrection = async () => {
     if (!decisionNotes.trim()) {
-      alert('Please specify the exact clarification or document replacement required from the student.');
+      toast('warning', 'Instructions required', 'Please specify the exact clarification or document replacement required from the student.');
       return;
     }
 
@@ -170,6 +177,8 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
         decisionNotes: decisionNotes.trim()
       });
       onDecisionCompleted();
+    } catch (e: any) {
+      toast('error', 'Could not request correction', e?.message || 'Unexpected error.');
     } finally {
       setIsProcessing(false);
     }
@@ -192,11 +201,13 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
     if (!issued) return;
     let dataUrl = issued.pdfDataUrl && issued.pdfVersion === PDF_RENDER_VERSION ? issued.pdfDataUrl : undefined;
     if (!dataUrl) {
-      const template = applicationTypes.find(t => t.id === application.applicationTypeId)?.documentTemplate;
+      const template =
+        applicationTypes.find(t => t.id === application.applicationTypeId)?.documentTemplate ??
+        (isCustomApplication(application) ? customDocumentTemplate(application.applicationTypeTitle) : undefined);
       dataUrl = (await buildIssuedDocumentPdf(application, template)) || undefined;
     }
     if (!dataUrl) {
-      alert('The issued PDF could not be generated for this record.');
+      toast('error', 'PDF unavailable', 'The issued PDF could not be generated for this record.');
       return;
     }
     downloadDataUrl(dataUrl, `${application.referenceNumber}_Official_Certificate.pdf`);
@@ -226,12 +237,12 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Top Navigation */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors min-h-[36px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Task Queue</span>
@@ -246,20 +257,20 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
       </div>
 
       {/* Main Split-Pane Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Pane (7 Cols): Application Particulars, Form Values & Documents */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4 sm:space-y-6">
           {/* Header Card */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
             <div className="border-b border-slate-100 pb-4">
               <span className="text-[11px] font-mono text-slate-500 block mb-1">
                 Submitted on {new Date(application.createdAt).toLocaleDateString()} • v{application.templateVersion}
               </span>
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight break-words">
                 {application.applicationTypeTitle}
               </h1>
-              <div className="flex items-center gap-2 mt-1.5 text-xs text-slate-600">
-                <User className="w-3.5 h-3.5 text-slate-400" />
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-slate-600">
+                <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span className="font-semibold text-slate-900">
                   {application.studentSnapshot.name}
                 </span>
@@ -301,7 +312,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
 
             {/* Supporting Documents Verification Checklist */}
             <div className="space-y-3 pt-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Supporting Document Credentials ({application.uploadedDocuments.length})
                 </h3>
@@ -321,7 +332,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                     return (
                       <div
                         key={doc.id}
-                        className={`p-4 rounded-xl border transition-all ${
+                        className={`p-3 sm:p-4 rounded-xl border transition-all ${
                           isVerified
                             ? 'border-emerald-200 bg-emerald-50/20'
                             : isRejected
@@ -330,7 +341,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="flex items-start gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
                             <button
                               type="button"
                               onClick={() => setPreviewDoc(doc)}
@@ -343,8 +354,8 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                                 <FileText className="w-4 h-4" />
                               )}
                             </button>
-                            <div>
-                              <div className="flex items-center gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <h4 className="text-xs font-bold text-slate-900">
                                   {doc.requirementName}
                                 </h4>
@@ -365,10 +376,10 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPreviewDoc(doc)}
-                                className="text-[11px] text-slate-600 hover:text-[#b91c1c] font-mono mt-0.5 inline-flex items-center gap-1 underline decoration-dotted underline-offset-2"
+                                className="text-[11px] text-slate-600 hover:text-[#b91c1c] font-mono mt-0.5 inline-flex items-center gap-1 underline decoration-dotted underline-offset-2 max-w-full truncate"
                               >
-                                <Eye className="w-3 h-3" />
-                                {doc.fileName}
+                                <Eye className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{doc.fileName}</span>
                               </button>
                               <span className="text-[11px] text-slate-400 font-mono">
                                 {' '}· {(doc.fileSize / 1024).toFixed(0)} KB
@@ -382,11 +393,11 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                           </div>
 
                           {/* Verification Buttons */}
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={() => setPreviewDoc(doc)}
-                              className="px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+                              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>View</span>
@@ -395,7 +406,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                               type="button"
                               onClick={() => handleDocumentAction(doc.id, 'verified')}
                               disabled={!canAct}
-                              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1 ${
+                              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1 ${
                                 isVerified
                                   ? 'bg-emerald-700 text-white'
                                   : 'bg-white border border-slate-300 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300'
@@ -412,7 +423,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                                 setDocRejectionReason('');
                               }}
                               disabled={!canAct}
-                              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1 ${
+                              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1 ${
                                 isRejected
                                   ? 'bg-rose-700 text-white'
                                   : 'bg-white border border-slate-300 text-slate-700 hover:bg-rose-50 hover:text-rose-800 hover:border-rose-300'
@@ -449,7 +460,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                                 type="button"
                                 onClick={() => {
                                   if (!docRejectionReason.trim()) {
-                                    alert('Please provide an explanation for rejecting this document.');
+                                    toast('warning', 'Explanation required', 'Please provide an explanation for rejecting this document.');
                                     return;
                                   }
                                   handleDocumentAction(doc.id, 'rejected', docRejectionReason);
@@ -471,20 +482,20 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
         </div>
 
         {/* Right Pane (5 Cols): Stage Decision Engine & Action Controls */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-4 sm:space-y-6">
           {/* Active Stage & SLA Tracker Box */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="min-w-0">
                 <span className="text-[10px] font-mono uppercase text-slate-400 font-bold">
                   Active Workflow Stage
                 </span>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">
                   {currentStage?.name}
                 </h3>
               </div>
               {sla?.isOverdue ? (
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className="text-[10px] font-bold text-rose-600 block uppercase font-mono">
                     Warning {sla.warningLevel} Overdue
                   </span>
@@ -493,7 +504,7 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                   </span>
                 </div>
               ) : (
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className="text-[10px] text-slate-400 block uppercase font-mono">
                     SLA Target
                   </span>
@@ -505,23 +516,23 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
             </div>
 
             <div className="space-y-2 text-xs text-slate-600">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Assigned Department:</span>
-                <span className="font-semibold text-slate-800">{currentStage?.assignedDepartment}</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 shrink-0">Assigned Department:</span>
+                <span className="font-semibold text-slate-800 text-right">{currentStage?.assignedDepartment}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Assigned Role:</span>
-                <span className="font-semibold text-slate-800">{currentStage?.assignedRole}</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 shrink-0">Assigned Role:</span>
+                <span className="font-semibold text-slate-800 text-right">{currentStage?.assignedRole}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Electronic Signature:</span>
-                <span className="font-semibold text-purple-700">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 shrink-0">Electronic Signature:</span>
+                <span className="font-semibold text-purple-700 text-right">
                   {currentStage?.requiresSignature ? 'Required for Approval' : 'Optional / Not Required'}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Official Seal / Stamp:</span>
-                <span className="font-semibold text-navy-800">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 shrink-0">Official Seal / Stamp:</span>
+                <span className="font-semibold text-navy-800 text-right">
                   {currentStage?.requiresStamp ? 'Affixed upon Sanction' : 'Optional / Not Required'}
                 </span>
               </div>
@@ -665,18 +676,18 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
 
       {/* Explicit Electronic Signature & Official Stamp Authorization Modal */}
       {showSignModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <PenTool className="w-5 h-5 text-[#b91c1c]" />
-                <h3 className="text-base font-bold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4 sm:space-y-5 max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <PenTool className="w-5 h-5 text-[#b91c1c] shrink-0" />
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                   Electronic Signature & Seal Authorization
                 </h3>
               </div>
               <button
                 onClick={() => setShowSignModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm"
+                className="text-slate-400 hover:text-slate-600 text-sm p-1 shrink-0"
               >
                 ✕
               </button>
@@ -814,11 +825,11 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setShowSignModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                className="px-4 py-2.5 sm:py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 Cancel
               </button>
@@ -831,11 +842,12 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
                   (Boolean(currentStage?.requiresStamp) && !selectedStampId)
                 }
                 onClick={() => handleApprove(true)}
-                className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 rounded-lg transition-colors shadow-xs"
+                className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 sm:py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 rounded-lg transition-colors shadow-xs"
               >
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Confirm & Affix Electronic Signatures</span>
-              </button>            </div>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -862,6 +874,17 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
           }
         />
       )}
+
+      <ConfirmDialog
+        open={showRejectConfirm}
+        title={`Reject ${application.referenceNumber}?`}
+        description="Are you certain you wish to formally reject this application? This decision is recorded in the audit log and notifies the student."
+        confirmLabel="Reject Application"
+        tone="danger"
+        busy={isProcessing}
+        onConfirm={() => void confirmReject()}
+        onCancel={() => setShowRejectConfirm(false)}
+      />
     </div>
   );
 };

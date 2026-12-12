@@ -72,12 +72,12 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({ document: doc,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`Preview ${doc.requirementName}`}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6" role="dialog" aria-modal="true" aria-label={`Preview ${doc.requirementName}`}>
       <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm animate-[overlay-in_120ms_ease-out]" onClick={onClose} />
 
-      <div className="relative w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-[palette-in_140ms_ease-out] flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-[palette-in_140ms_ease-out] flex flex-col max-h-[92dvh]">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-5 py-3.5 border-b border-slate-200 shrink-0">
+        <div className="flex items-start justify-between gap-2 sm:gap-4 px-3.5 sm:px-5 py-3 border-b border-slate-200 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
@@ -135,7 +135,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({ document: doc,
           )}
 
           {kind === 'pdf' && blobUrl && (
-            <iframe src={blobUrl} title={doc.fileName} className="w-full h-[70vh] bg-white" />
+            <iframe src={blobUrl} title={doc.fileName} className="w-full h-[58dvh] sm:h-[70vh] bg-white" />
           )}
 
           {kind === 'pdf' && !blobUrl && (
@@ -197,7 +197,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({ document: doc,
               </div>
             )}
 
-            <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500">
                 {doc.status === 'verified'
                   ? `Verified${doc.verifiedBy ? ' by ' + doc.verifiedBy : ''}`

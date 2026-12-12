@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
-import { canReviewRecord, isSigningOfficer, canApplySignature, canSignStage } from '../../lib/access';
+import { canReviewRecord, isSigningOfficer, canApplySignature, canSignStage, isSigningTitle, sameText } from '../../lib/access';
 import { Application } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { evaluateStageSLA } from '../../lib/slaEngine';
@@ -59,9 +59,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
     // Check if specifically assigned to user or their role/department
     const isDirectUser = currentStage.assignedStaffId === currentUser.id;
-    const isDeptMatch =
-      (currentStage.assignedDepartment || '').trim().toLowerCase() ===
-      (currentUser.department || '').trim().toLowerCase();
+    const isDeptMatch = sameText(currentStage.assignedDepartment, currentUser.department);
     const isAdmin = currentUser.role === 'admin';
 
     if (!isDirectUser && !isDeptMatch && !isAdmin) return false;
@@ -99,7 +97,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   function appNeedsSignature(a: Application): boolean {
     const stage = a.stageInstances[a.currentStageIndex];
-    return Boolean(stage && (stage.assignedRole.toLowerCase().includes('hod') || stage.assignedRole.toLowerCase().includes('warden') || stage.assignedRole.toLowerCase().includes('registrar')));
+    return Boolean(
+      stage &&
+      (stage.requiresSignature || stage.requiresStamp || isSigningTitle(stage.assignedRole))
+    );
   }
 
   // Filtered applications
@@ -138,18 +139,18 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Staff Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-slate-500 mb-1">
             <span>Staff Review Workspace</span>
             <span aria-hidden="true">·</span>
             <span>{currentUser.department}</span>
             <span aria-hidden="true">·</span>
             <span className="font-semibold text-slate-700">{currentUser.designation || currentUser.role}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">
             {showCompletedOnly ? 'Processed Applications' : 'Actionable Task Queue'}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -183,49 +184,49 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
       {/* Metrics Bar */}
       {!showCompletedOnly && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500">
               <span>Assigned Tasks</span>
-              <Inbox className="w-4 h-4 text-slate-400" />
+              <Inbox className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
             </div>
-            <div className="text-2xl font-bold text-slate-900 mt-2 font-mono tabular-nums">
+            <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
               {pendingCount}
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">Awaiting your department</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1">Awaiting your department</p>
           </div>
 
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-amber-600">
+          <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-amber-600">
               <span>Due Soon (&lt; 6h)</span>
-              <Clock className="w-4 h-4" />
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-bold text-amber-900 mt-2 font-mono tabular-nums">
+            <div className="text-xl sm:text-2xl font-bold text-amber-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
               {approachingCount}
             </div>
-            <p className="text-[11px] text-amber-700 mt-1">Approaching SLA target</p>
+            <p className="text-[10px] sm:text-[11px] text-amber-700 mt-0.5 sm:mt-1">Approaching SLA target</p>
           </div>
 
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-rose-600">
+          <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-rose-600">
               <span>Overdue Tasks</span>
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-bold text-rose-900 mt-2 font-mono tabular-nums">
+            <div className="text-xl sm:text-2xl font-bold text-rose-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
               {overdueCount}
             </div>
-            <p className="text-[11px] text-rose-700 mt-1">SLA warning triggered</p>
+            <p className="text-[10px] sm:text-[11px] text-rose-700 mt-0.5 sm:mt-1">SLA warning triggered</p>
           </div>
 
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-purple-600">
-              <span>Requires Signature</span>
-              <FileCheck className="w-4 h-4" />
+          <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-purple-600">
+              <span>Needs Signature</span>
+              <FileCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-bold text-purple-900 mt-2 font-mono tabular-nums">
+            <div className="text-xl sm:text-2xl font-bold text-purple-900 mt-1.5 sm:mt-2 font-mono tabular-nums">
               {signatureRequiredCount}
             </div>
-            <p className="text-[11px] text-purple-700 mt-1">Electronic endorsement</p>
+            <p className="text-[10px] sm:text-[11px] text-purple-700 mt-0.5 sm:mt-1">Electronic endorsement</p>
           </div>
         </div>
       )}
@@ -332,11 +333,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <h3 className="text-sm font-semibold text-slate-900 truncate">
                         {app.applicationTypeTitle}
                       </h3>
-                      <span className="text-slate-300 text-xs">·</span>
+                      <span className="text-slate-300 text-xs hidden sm:inline">·</span>
                       <span className="text-xs font-medium text-slate-600 truncate">
                         Student: {app.studentSnapshot.name} ({app.studentSnapshot.registrationNumber})
                       </span>

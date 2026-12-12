@@ -39,7 +39,7 @@ import {
   customDocumentTemplate,
   isCustomApplication
 } from './customApplication';
-import { canApplySignature, canSignStage } from './access';
+import { canApplySignature, canSignStage, sameText } from './access';
 import {
   cloud,
   pullAll,
@@ -47,6 +47,7 @@ import {
   pushAll,
   subscribeToChanges,
   setCloudErrorHandler,
+  setCloudSuccessHandler,
   wipeCloud,
   CloudData
 } from './cloud';
@@ -75,7 +76,14 @@ const STORAGE_KEYS = {
   SIGNATURES: 'applyease_signatures',
   STAMPS: 'applyease_stamps',
   AUDIT_LOGS: 'applyease_audit_logs',
-  NOTIFICATIONS: 'applyease_notifications'
+  NOTIFICATIONS: 'applyease_notifications',
+  PENDING_CLOUD_OPS: 'applyease_pending_cloud_ops'
+};
+
+const SESSION_KEYS = {
+  IS_AUTHENTICATED: 'applyease_session_authenticated',
+  CURRENT_USER: 'applyease_session_user',
+  ACTIVE_TAB: 'applyease_session_tab'
 };
 
 function safeLoad<T>(key: string, defaultValue: T): T {
@@ -98,6 +106,47 @@ function safeSave(key: string, value: any): void {
   }
 }
 
+function safeSessionLoad<T>(key: string, defaultValue: T): T {
+  try {
+    if (typeof sessionStorage === 'undefined') return defaultValue;
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return defaultValue;
+    return JSON.parse(raw);
+  } catch {
+    return defaultValue;
+  }
+}
+
+function safeSessionSave(key: string, value: any): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* ignore session storage quota issues */
+  }
+}
+
+function clearSessionAuth(): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.removeItem(SESSION_KEYS.IS_AUTHENTICATED);
+    sessionStorage.removeItem(SESSION_KEYS.CURRENT_USER);
+    sessionStorage.removeItem(SESSION_KEYS.ACTIVE_TAB);
+  } catch {
+    /* ignore */
+  }
+}
+
+// Remove legacy localStorage auth keys so opening the app fresh always shows the login page.
+try {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(STORAGE_KEYS.IS_AUTHENTICATED);
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+  }
+} catch {
+  /* ignore */
+}
+
 // Global subscribers for multi-component reactivity
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -106,15 +155,21 @@ function notifyListeners() {
 }
 
 const restoredUsers = safeLoad<UserProfile[]>(STORAGE_KEYS.USERS, INITIAL_USERS);
-const restoredCurrentUser = safeLoad<UserProfile>(STORAGE_KEYS.CURRENT_USER, INITIAL_USERS[0]);
-const restoredAccount = restoredUsers.find(user => user.id === restoredCurrentUser.id);
+const sessionAuthenticated = safeSessionLoad<boolean>(SESSION_KEYS.IS_AUTHENTICATED, false);
+const sessionUser = safeSessionLoad<UserProfile | null>(SESSION_KEYS.CURRENT_USER, null);
+const restoredAccount = sessionUser ? restoredUsers.find(user => user.id === sessionUser.id) : undefined;
+const activeSessionUser = restoredAccount ?? sessionUser ?? INITIAL_USERS[0];
+const canRestoreSession = Boolean(
+  sessionAuthenticated &&
+    sessionUser &&
+    (restoredAccount ? restoredAccount.active !== false : sessionUser.active !== false)
+);
 
 // State container
 let state = {
-  // Restore the session across refreshes; explicit logout clears this flag.
-  isAuthenticated: safeLoad<boolean>(STORAGE_KEYS.IS_AUTHENTICATED, false) &&
-    Boolean(restoredAccount?.active && restoredCurrentUser.active),
-  currentUser: restoredAccount ?? restoredCurrentUser,
+  // Stay signed in across page refreshes (sessionStorage), while a fresh open always starts at Login.
+  isAuthenticated: canRestoreSession,
+  currentUser: activeSessionUser,
   users: restoredUsers,
   applicationTypes: safeLoad<ApplicationType[]>(STORAGE_KEYS.APPLICATION_TYPES, INITIAL_APPLICATION_TYPES),
   applications: safeLoad<Application[]>(STORAGE_KEYS.APPLICATIONS, INITIAL_APPLICATIONS),
@@ -192,20 +247,147 @@ let unsubscribeRealtime: (() => void) | null = null;
 let lastCloudErrorAt = 0;
 setCloudErrorHandler((message) => {
   const now = Date.now();
+  state.cloudStatus = 'offline';
   if (now - lastCloudErrorAt > 15000) {
     lastCloudErrorAt = now;
-    state.cloudStatus = 'offline';
     toast('warning', 'Cloud sync issue', `${message} Changes are saved locally and will retry.`);
+  }
+  notifyListeners();
+});
+
+setCloudSuccessHandler(() => {
+  if (state.cloudStatus !== 'online' || state.cloudIssue !== 'none') {
+    state.cloudStatus = 'online';
+    state.cloudIssue = 'none';
     notifyListeners();
   }
 });
+
+type CloudTableName =
+  | 'profiles'
+  | 'application_types'
+  | 'applications'
+  | 'signature_assets'
+  | 'stamp_assets'
+  | 'audit_logs'
+  | 'notifications';
+
+interface PendingCloudOp {
+  table: CloudTableName;
+  id: string;
+  op: 'upsert' | 'delete';
+}
+
+let pendingCloudOps: PendingCloudOp[] = safeLoad<PendingCloudOp[]>(STORAGE_KEYS.PENDING_CLOUD_OPS, []);
+
+function savePendingCloudOps() {
+  safeSave(STORAGE_KEYS.PENDING_CLOUD_OPS, pendingCloudOps);
+}
+
+function recordPendingOps(table: CloudTableName, ids: string[], op: 'upsert' | 'delete') {
+  if (!ids.length) return;
+  const idSet = new Set(ids);
+  pendingCloudOps = [
+    ...pendingCloudOps.filter((item) => !(item.table === table && idSet.has(item.id))),
+    ...ids.map((id) => ({ table, id, op }))
+  ];
+  savePendingCloudOps();
+}
+
+function clearPendingOps(table: CloudTableName, ids: string[]) {
+  if (!ids.length) return;
+  const idSet = new Set(ids);
+  const next = pendingCloudOps.filter((item) => !(item.table === table && idSet.has(item.id)));
+  if (next.length !== pendingCloudOps.length) {
+    pendingCloudOps = next;
+    savePendingCloudOps();
+  }
+}
+
+function trackCloudWrite(table: CloudTableName, ids: string[], writePromise: Promise<boolean>) {
+  recordPendingOps(table, ids, 'upsert');
+  void writePromise.then((ok) => {
+    if (ok) clearPendingOps(table, ids);
+  });
+}
+
+function trackCloudDelete(table: CloudTableName, id: string, deletePromise: Promise<boolean>) {
+  recordPendingOps(table, [id], 'delete');
+  void deletePromise.then((ok) => {
+    if (ok) clearPendingOps(table, [id]);
+  });
+}
+
+async function flushPendingCloudOps(): Promise<void> {
+  if (!cloud.enabled || pendingCloudOps.length === 0) return;
+  const snapshot = [...pendingCloudOps];
+
+  for (const item of snapshot) {
+    let ok = true;
+    if (item.op === 'delete') {
+      if (item.table === 'profiles') ok = await cloud.deleteUser(item.id);
+      else if (item.table === 'application_types') ok = await cloud.deleteApplicationType(item.id);
+      else if (item.table === 'signature_assets') ok = await cloud.deleteSignature(item.id);
+      else if (item.table === 'stamp_assets') ok = await cloud.deleteStamp(item.id);
+    } else {
+      if (item.table === 'profiles') {
+        const u = state.users.find((x) => x.id === item.id);
+        if (u) ok = await cloud.pushUsers([u]);
+      } else if (item.table === 'application_types') {
+        const t = state.applicationTypes.find((x) => x.id === item.id);
+        if (t) ok = await cloud.pushApplicationType(t);
+      } else if (item.table === 'applications') {
+        const a = state.applications.find((x) => x.id === item.id);
+        if (a) ok = await cloud.pushApplication(a);
+      } else if (item.table === 'signature_assets') {
+        const s = state.signatures.find((x) => x.id === item.id);
+        if (s) ok = await cloud.pushSignature(s);
+      } else if (item.table === 'stamp_assets') {
+        const st = state.stamps.find((x) => x.id === item.id);
+        if (st) ok = await cloud.pushStamp(st);
+      } else if (item.table === 'audit_logs') {
+        const l = state.auditLogs.find((x) => x.id === item.id);
+        if (l) ok = await cloud.pushAuditLog(l);
+      } else if (item.table === 'notifications') {
+        const n = state.notifications.find((x) => x.id === item.id);
+        if (n) ok = await cloud.pushNotification(n);
+      }
+    }
+    if (ok) {
+      clearPendingOps(item.table, [item.id]);
+    }
+  }
+}
+
+function mergeWithPendingOps<T extends { id: string }>(
+  table: CloudTableName,
+  cloudItems: T[],
+  localItems: T[],
+  prependNew = false
+): T[] {
+  const pendingUpserts = new Set(
+    pendingCloudOps.filter((op) => op.table === table && op.op === 'upsert').map((op) => op.id)
+  );
+  const pendingDeletes = new Set(
+    pendingCloudOps.filter((op) => op.table === table && op.op === 'delete').map((op) => op.id)
+  );
+  const localById = new Map(localItems.map((item) => [item.id, item]));
+  const merged = cloudItems
+    .filter((item) => !pendingDeletes.has(item.id))
+    .map((item) => (pendingUpserts.has(item.id) && localById.has(item.id) ? localById.get(item.id)! : item));
+  const mergedIds = new Set(merged.map((item) => item.id));
+  const extraLocal = localItems.filter(
+    (item) => pendingUpserts.has(item.id) && !mergedIds.has(item.id)
+  );
+  return prependNew ? [...extraLocal, ...merged] : [...merged, ...extraLocal];
+}
 
 function markSelfPush() {
   lastSelfPushAt = Date.now();
 }
 
 function cloudWritable() {
-  return cloud.enabled && state.cloudStatus !== 'offline';
+  return cloud.enabled;
 }
 
 function drainQueuedCloudRefresh() {
@@ -234,34 +416,43 @@ function requestCloudRefresh() {
 }
 
 function applyCloudData(data: CloudData) {
-  // Merge cloud users but preserve locally-held avatarUrls that haven't been
-  // pushed yet — avatar data-URLs are large and may lag behind other fields.
+  // Merge cloud users while preserving unsynced local changes & avatars.
   const localUserMap = new Map(state.users.map(u => [u.id, u]));
-  state.users = data.users.map(cloudUser => {
+  const mergedUsers = data.users.map(cloudUser => {
     const local = localUserMap.get(cloudUser.id);
     if (local?.avatarUrl && !cloudUser.avatarUrl) {
       return { ...cloudUser, avatarUrl: local.avatarUrl };
     }
     return cloudUser;
   });
-  state.applicationTypes = data.applicationTypes;
-  state.applications = data.applications;
-  state.signatures = data.signatures.length ? data.signatures : state.signatures;
-  state.stamps = data.stamps.length ? data.stamps : state.stamps;
-  state.auditLogs = data.auditLogs;
+  state.users = mergeWithPendingOps('profiles', mergedUsers, state.users);
+  state.applicationTypes = mergeWithPendingOps('application_types', data.applicationTypes, state.applicationTypes);
+  state.applications = mergeWithPendingOps('applications', data.applications, state.applications, true);
+  state.signatures = mergeWithPendingOps('signature_assets', data.signatures, state.signatures, true);
+  state.stamps = mergeWithPendingOps('stamp_assets', data.stamps, state.stamps, true);
+  state.auditLogs = mergeWithPendingOps('audit_logs', data.auditLogs, state.auditLogs, true);
   // A cloud pull can race an in-flight read-status upsert. Read is monotonic
   // for a notification, so retain a locally saved "read" state if the cloud
   // response still has the older unread value.
   const localNotificationsById = new Map(state.notifications.map(n => [n.id, n]));
-  state.notifications = data.notifications.map(notification =>
+  const mergedNotifications = data.notifications.map(notification =>
     localNotificationsById.get(notification.id)?.read && !notification.read
       ? { ...notification, read: true }
       : notification
   );
+  state.notifications = mergeWithPendingOps('notifications', mergedNotifications, state.notifications, true);
 
   // Keep the signed-in session, but refresh the profile from cloud truth
   const freshProfile = state.users.find(u => u.id === state.currentUser.id);
-  if (freshProfile) state.currentUser = freshProfile;
+  if (freshProfile) {
+    state.currentUser = freshProfile;
+    if (freshProfile.active === false) {
+      state.isAuthenticated = false;
+      clearSessionAuth();
+    } else if (state.isAuthenticated) {
+      safeSessionSave(SESSION_KEYS.CURRENT_USER, freshProfile);
+    }
+  }
 
   safeSave(STORAGE_KEYS.USERS, state.users);
   safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
@@ -270,7 +461,6 @@ function applyCloudData(data: CloudData) {
   safeSave(STORAGE_KEYS.STAMPS, state.stamps);
   safeSave(STORAGE_KEYS.AUDIT_LOGS, state.auditLogs);
   safeSave(STORAGE_KEYS.NOTIFICATIONS, state.notifications);
-  safeSave(STORAGE_KEYS.CURRENT_USER, state.currentUser);
 }
 
 /**
@@ -286,6 +476,7 @@ async function hydrateFromCloud(silent = false): Promise<boolean> {
   }
   try {
     const seeded = await seedIfEmpty();
+    await flushPendingCloudOps();
     const data = await pullAll();
     // Existing Supabase projects can have profiles but an empty or partially
     // populated applications table. Preserve locally cached records in that
@@ -295,7 +486,10 @@ async function hydrateFromCloud(silent = false): Promise<boolean> {
     if (localOnlyApplications.length) {
       data.applications = mergedApplications.applications;
       markSelfPush();
-      await cloud.pushApplications(localOnlyApplications);
+      const pushed = await cloud.pushApplications(localOnlyApplications);
+      if (!pushed) {
+        recordPendingOps('applications', localOnlyApplications.map((a) => a.id), 'upsert');
+      }
     }
     applyCloudData(data);
     state.cloudStatus = 'online';
@@ -379,7 +573,7 @@ function syncApplication(appId: string) {
   const app = state.applications.find(a => a.id === appId);
   if (app) {
     markSelfPush();
-    cloud.pushApplication(app);
+    trackCloudWrite('applications', [app.id], cloud.pushApplication(app));
   }
 }
 
@@ -389,7 +583,7 @@ function syncApplicationType(typeId: string) {
   const type = state.applicationTypes.find(t => t.id === typeId);
   if (type) {
     markSelfPush();
-    cloud.pushApplicationType(type);
+    trackCloudWrite('application_types', [type.id], cloud.pushApplicationType(type));
   }
 }
 
@@ -530,7 +724,7 @@ export const ApplyEaseStore = {
       return { ok: false, error: 'Supabase is not connected.' };
     }
     try {
-      await pushAll({
+      const ok = await pushAll({
         users: state.users,
         applicationTypes: state.applicationTypes,
         applications: state.applications,
@@ -539,6 +733,12 @@ export const ApplyEaseStore = {
         auditLogs: state.auditLogs,
         notifications: state.notifications
       });
+      if (!ok) {
+        return {
+          ok: false,
+          error: 'Some records could not be uploaded to Supabase. Please verify your table schema and permissions.'
+        };
+      }
       markSelfPush();
       this.addAuditLog('CLOUD_PUSHED', 'Administrator pushed the local dataset to Supabase.');
       toast('success', 'Uploaded to Supabase', 'All local records now exist in your cloud database.');
@@ -551,8 +751,8 @@ export const ApplyEaseStore = {
   login(user: UserProfile) {
     state.currentUser = user;
     state.isAuthenticated = true;
-    safeSave(STORAGE_KEYS.CURRENT_USER, user);
-    safeSave(STORAGE_KEYS.IS_AUTHENTICATED, true);
+    safeSessionSave(SESSION_KEYS.CURRENT_USER, user);
+    safeSessionSave(SESSION_KEYS.IS_AUTHENTICATED, true);
     this.addAuditLog('USER_LOGIN', `User ${user.name} (${user.role}) authenticated successfully`);
     notifyListeners();
     if (cloud.enabled) {
@@ -566,14 +766,16 @@ export const ApplyEaseStore = {
 
   logout() {
     state.isAuthenticated = false;
-    safeSave(STORAGE_KEYS.IS_AUTHENTICATED, false);
+    clearSessionAuth();
     this.addAuditLog('USER_LOGOUT', `User ${state.currentUser.name} signed out`);
     notifyListeners();
   },
 
   setCurrentUser(user: UserProfile) {
     state.currentUser = user;
-    safeSave(STORAGE_KEYS.CURRENT_USER, user);
+    if (state.isAuthenticated) {
+      safeSessionSave(SESSION_KEYS.CURRENT_USER, user);
+    }
     notifyListeners();
   },
 
@@ -582,7 +784,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.USERS, state.users);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.pushUsers([newUser]);
+      trackCloudWrite('profiles', [newUser.id], cloud.pushUsers([newUser]));
     }
     this.addAuditLog('USER_CREATED', `Administrator created new account for ${newUser.name} (${newUser.email}, role: ${newUser.role})`);
     notifyListeners();
@@ -593,26 +795,111 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.USERS, state.users);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.deleteUser(userId);
+      trackCloudDelete('profiles', userId, cloud.deleteUser(userId));
     }
     this.addAuditLog('USER_DELETED', `Administrator removed user ID: ${userId}`);
     notifyListeners();
   },
 
-  /** Update an existing user's profile fields (e.g. avatarUrl). */
+  /** Update an existing user's profile fields and keep linked assets/assignments synced. */
   updateUser(userId: string, changes: Partial<UserProfile>) {
+    const previousUser = state.users.find(u => u.id === userId);
     state.users = state.users.map(u => u.id === userId ? { ...u, ...changes } : u);
+    const updated = state.users.find(u => u.id === userId);
     safeSave(STORAGE_KEYS.USERS, state.users);
+
     // Keep the signed-in session fresh if this is the current user.
     if (state.currentUser.id === userId) {
       state.currentUser = { ...state.currentUser, ...changes };
-      safeSave(STORAGE_KEYS.CURRENT_USER, state.currentUser);
+      if (state.isAuthenticated) {
+        safeSessionSave(SESSION_KEYS.CURRENT_USER, state.currentUser);
+      }
     }
-    // Always try to push to cloud (avatar may have been set while offline).
-    if (cloud.enabled) {
-      const updated = state.users.find(u => u.id === userId);
-      if (updated) { markSelfPush(); cloud.pushUsers([updated]); }
+
+    // Keep linked signature assets aligned if a staff officer's name, department, or designation changed.
+    const updatedSignatures: SignatureAsset[] = [];
+    if (
+      previousUser &&
+      updated &&
+      previousUser.role === 'staff' &&
+      (!sameText(previousUser.name, updated.name) ||
+        !sameText(previousUser.department, updated.department) ||
+        (previousUser.designation || '') !== (updated.designation || ''))
+    ) {
+      state.signatures = state.signatures.map((sig) => {
+        if (
+          sameText(sig.ownerName, previousUser.name) &&
+          sameText(sig.department, previousUser.department)
+        ) {
+          const nextSig: SignatureAsset = {
+            ...sig,
+            ownerName: updated.name,
+            department: updated.department,
+            ownerRole:
+              updated.designation && (!sig.ownerRole || sig.ownerRole === previousUser.designation)
+                ? updated.designation
+                : sig.ownerRole
+          };
+          updatedSignatures.push(nextSig);
+          return nextSig;
+        }
+        return sig;
+      });
+      if (updatedSignatures.length > 0) {
+        safeSave(STORAGE_KEYS.SIGNATURES, state.signatures);
+      }
     }
+
+    // Keep assignedStaffName synced on open uncompleted stages if user's name changed.
+    const updatedApps: Application[] = [];
+    if (previousUser && updated && previousUser.name !== updated.name) {
+      state.applications = state.applications.map((app) => {
+        if (['completed', 'rejected', 'cancelled', 'draft'].includes(app.status)) return app;
+        let touched = false;
+        const nextStages = app.stageInstances.map((stg) => {
+          if (
+            stg.status !== 'completed' &&
+            stg.status !== 'rejected' &&
+            stg.assignedStaffId === userId &&
+            stg.assignedStaffName !== updated.name
+          ) {
+            touched = true;
+            return { ...stg, assignedStaffName: updated.name };
+          }
+          return stg;
+        });
+        if (!touched) return app;
+        const nextApp = { ...app, stageInstances: nextStages };
+        updatedApps.push(nextApp);
+        return nextApp;
+      });
+      if (updatedApps.length > 0) {
+        safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
+      }
+    }
+
+    // Always try to push to cloud (avatar or profile edits may have been set while offline).
+    if (cloud.enabled && updated) {
+      markSelfPush();
+      trackCloudWrite('profiles', [updated.id], cloud.pushUsers([updated]));
+      if (updatedSignatures.length > 0) {
+        trackCloudWrite(
+          'signature_assets',
+          updatedSignatures.map((s) => s.id),
+          Promise.all(updatedSignatures.map((s) => cloud.pushSignature(s))).then((res) =>
+            res.every(Boolean)
+          )
+        );
+      }
+      if (updatedApps.length > 0) {
+        trackCloudWrite(
+          'applications',
+          updatedApps.map((a) => a.id),
+          cloud.pushApplications(updatedApps)
+        );
+      }
+    }
+
     this.addAuditLog('USER_UPDATED', `Administrator updated profile for user ID: ${userId}`);
     notifyListeners();
   },
@@ -633,7 +920,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.AUDIT_LOGS, state.auditLogs);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.pushAuditLog(newLog);
+      trackCloudWrite('audit_logs', [newLog.id], cloud.pushAuditLog(newLog));
     }
     notifyListeners();
   },
@@ -660,7 +947,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.NOTIFICATIONS, state.notifications);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.pushNotification(newNotif);
+      trackCloudWrite('notifications', [newNotif.id], cloud.pushNotification(newNotif));
     }
     notifyListeners();
   },
@@ -671,7 +958,7 @@ export const ApplyEaseStore = {
     const updated = state.notifications.filter(n => n.id === id);
     if (cloudWritable() && updated.length) {
       markSelfPush();
-      cloud.pushNotifications(updated);
+      trackCloudWrite('notifications', updated.map(n => n.id), cloud.pushNotifications(updated));
     }
     notifyListeners();
   },
@@ -682,7 +969,7 @@ export const ApplyEaseStore = {
     const updated = state.notifications.filter(n => n.userId === userId);
     if (cloudWritable() && updated.length) {
       markSelfPush();
-      cloud.pushNotifications(updated);
+      trackCloudWrite('notifications', updated.map(n => n.id), cloud.pushNotifications(updated));
     }
     notifyListeners();
   },
@@ -979,8 +1266,8 @@ export const ApplyEaseStore = {
       if (
         params.signatureAssetId &&
         signatureAsset &&
-        signatureAsset.department !== currentStage.assignedDepartment &&
-        signatureAsset.department !== state.currentUser.department
+        !sameText(signatureAsset.department, currentStage.assignedDepartment) &&
+        !sameText(signatureAsset.department, state.currentUser.department)
       ) {
         throw new Error('The selected signature belongs to another department.');
       }
@@ -1308,7 +1595,7 @@ export const ApplyEaseStore = {
 
     const updatedApp: Application = {
       ...app,
-      status: 'under_verification',
+      status: currentStage?.requiresSignature ? 'pending_signature' : 'under_verification',
       formData: { ...app.formData, ...params.updatedFormData },
       uploadedDocuments: params.replacementDocuments || app.uploadedDocuments,
       correctionRequestNote: undefined,
@@ -1493,7 +1780,7 @@ export const ApplyEaseStore = {
       safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
       if (cloudWritable()) {
         markSelfPush();
-        cloud.pushApplications(updatedOpenApps);
+        trackCloudWrite('applications', updatedOpenApps.map(a => a.id), cloud.pushApplications(updatedOpenApps));
       }
       newlyNotified.forEach(item => {
         this.addNotification({
@@ -1519,7 +1806,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.pushApplicationType(newType);
+      trackCloudWrite('application_types', [newType.id], cloud.pushApplicationType(newType));
     }
     this.addAuditLog('APPLICATION_TYPE_CREATED', `Administrator created new application category: "${newType.title}"`);
     notifyListeners();
@@ -1535,7 +1822,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.deleteApplicationType(typeId);
+      trackCloudDelete('application_types', typeId, cloud.deleteApplicationType(typeId));
     }
     this.addAuditLog(
       'APPLICATION_TYPE_DELETED',
@@ -1552,7 +1839,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.SIGNATURES, state.signatures);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.pushSignature(asset);
+      trackCloudWrite('signature_assets', [asset.id], cloud.pushSignature(asset));
     }
     this.addAuditLog('SIGNATURE_ASSET_REGISTERED', `Registered authorized transparent signature for ${asset.ownerName} (${asset.ownerRole})`);
     notifyListeners();
@@ -1564,7 +1851,10 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.SIGNATURES, state.signatures);
     if (cloudWritable()) {
       const updated = state.signatures.find(s => s.id === id);
-      if (updated) { markSelfPush(); cloud.pushSignature(updated); }
+      if (updated) {
+        markSelfPush();
+        trackCloudWrite('signature_assets', [updated.id], cloud.pushSignature(updated));
+      }
     }
     this.addAuditLog('SIGNATURE_ASSET_UPDATED', `Administrator updated signature asset ${id}`);
     notifyListeners();
@@ -1576,7 +1866,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.SIGNATURES, state.signatures);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.deleteSignature(id);
+      trackCloudDelete('signature_assets', id, cloud.deleteSignature(id));
     }
     this.addAuditLog('SIGNATURE_ASSET_DELETED', `Administrator deleted signature asset ${id}`);
     notifyListeners();
@@ -1590,7 +1880,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.STAMPS, state.stamps);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.pushStamp(asset);
+      trackCloudWrite('stamp_assets', [asset.id], cloud.pushStamp(asset));
     }
     this.addAuditLog('STAMP_ASSET_REGISTERED', `Registered official seal asset "${asset.name}" (${asset.department})`);
     notifyListeners();
@@ -1602,7 +1892,10 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.STAMPS, state.stamps);
     if (cloudWritable()) {
       const updated = state.stamps.find(s => s.id === id);
-      if (updated) { markSelfPush(); cloud.pushStamp(updated); }
+      if (updated) {
+        markSelfPush();
+        trackCloudWrite('stamp_assets', [updated.id], cloud.pushStamp(updated));
+      }
     }
     this.addAuditLog('STAMP_ASSET_UPDATED', `Administrator updated stamp asset ${id}`);
     notifyListeners();
@@ -1614,7 +1907,7 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.STAMPS, state.stamps);
     if (cloudWritable()) {
       markSelfPush();
-      cloud.deleteStamp(id);
+      trackCloudDelete('stamp_assets', id, cloud.deleteStamp(id));
     }
     this.addAuditLog('STAMP_ASSET_DELETED', `Administrator deleted stamp asset ${id}`);
     notifyListeners();
@@ -1631,7 +1924,7 @@ export const ApplyEaseStore = {
         const updated = state.signatures.find(s => s.id === id);
         if (updated) {
           markSelfPush();
-          cloud.pushSignature(updated);
+          trackCloudWrite('signature_assets', [updated.id], cloud.pushSignature(updated));
         }
       }
     } else {
@@ -1641,7 +1934,7 @@ export const ApplyEaseStore = {
         const updated = state.stamps.find(s => s.id === id);
         if (updated) {
           markSelfPush();
-          cloud.pushStamp(updated);
+          trackCloudWrite('stamp_assets', [updated.id], cloud.pushStamp(updated));
         }
       }
     }
@@ -1684,6 +1977,7 @@ export const ApplyEaseStore = {
         /* ignore */
       }
     });
+    pendingCloudOps = [];
     state = {
       isAuthenticated: false,
       currentUser: INITIAL_USERS[0],
@@ -1698,8 +1992,7 @@ export const ApplyEaseStore = {
       cloudIssue: state.cloudIssue,
       isHydrating: false
     };
-    safeSave(STORAGE_KEYS.IS_AUTHENTICATED, false);
-    safeSave(STORAGE_KEYS.CURRENT_USER, state.currentUser);
+    clearSessionAuth();
     safeSave(STORAGE_KEYS.USERS, state.users);
     safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
     safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);

@@ -70,6 +70,11 @@ export function setCloudErrorHandler(handler: (message: string) => void) {
   onCloudError = handler;
 }
 
+let onCloudSuccess: (() => void) | null = null;
+export function setCloudSuccessHandler(handler: () => void) {
+  onCloudSuccess = handler;
+}
+
 function reportError(context: string, error: { message?: string } | null) {
   const message = `${context}${error?.message ? `: ${error.message}` : ''}`;
   console.warn(`[ApplyEase Cloud] ${message}`);
@@ -378,53 +383,126 @@ export async function lookupIssuedApplication(verificationCode: string): Promise
  * Returns true when seeding happened.
  */
 export async function seedIfEmpty(): Promise<boolean> {
-  const { count, error } = await db()
-    .from('profiles')
-    .select('id', { count: 'exact', head: true });
-  if (error) throw error;
-  if ((count ?? 0) > 0) return false;
+  const [profilesRes, typesRes, sigsRes, stampsRes] = await Promise.all([
+    db().from('profiles').select('id', { count: 'exact', head: true }),
+    db().from('application_types').select('id', { count: 'exact', head: true }),
+    db().from('signature_assets').select('id', { count: 'exact', head: true }),
+    db().from('stamp_assets').select('id', { count: 'exact', head: true })
+  ]);
+  if (profilesRes.error) throw profilesRes.error;
+  if (typesRes.error) throw typesRes.error;
+  if (sigsRes.error) throw sigsRes.error;
+  if (stampsRes.error) throw stampsRes.error;
 
-  const seed: CloudData = {
-    users: INITIAL_USERS,
-    applicationTypes: INITIAL_APPLICATION_TYPES,
-    applications: INITIAL_APPLICATIONS,
-    signatures: INITIAL_SIGNATURES,
-    stamps: INITIAL_STAMPS,
-    auditLogs: [
-      {
-        id: `audit-seed-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actorId: 'system',
-        actorName: 'ApplyEase Platform',
-        actorRole: 'system',
-        action: 'DATABASE_SEEDED',
-        details: 'Initial platform data (accounts, application types, signature & stamp registry) uploaded to Supabase.'
-      }
-    ],
-    notifications: []
-  };
-  await pushAll(seed);
+  const emptyProfiles = (profilesRes.count ?? 0) === 0;
+  const emptyTypes = (typesRes.count ?? 0) === 0;
+  const emptySigs = (sigsRes.count ?? 0) === 0;
+  const emptyStamps = (stampsRes.count ?? 0) === 0;
+
+  if (!emptyProfiles && !emptyTypes && !emptySigs && !emptyStamps) {
+    return false;
+  }
+
+  const writeResults: boolean[] = [];
+  if (emptyProfiles) {
+    writeResults.push(await upsertProfilesSafe(INITIAL_USERS));
+    writeResults.push(await upsertMany('applications', INITIAL_APPLICATIONS.map(mapApplication.toRow)));
+    writeResults.push(
+      await upsertMany('audit_logs', [
+        mapAuditLog.toRow({
+          id: `audit-seed-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          actorId: 'system',
+          actorName: 'ApplyEase Platform',
+          actorRole: 'system',
+          action: 'DATABASE_SEEDED',
+          details: 'Initial platform data (accounts, application types, signature & stamp registry) uploaded to Supabase.'
+        })
+      ])
+    );
+  }
+  if (emptyTypes) {
+    writeResults.push(
+      await upsertMany('application_types', INITIAL_APPLICATION_TYPES.map(mapApplicationType.toRow))
+    );
+  }
+  if (emptySigs) {
+    writeResults.push(
+      await upsertMany('signature_assets', INITIAL_SIGNATURES.map(mapSignature.toRow))
+    );
+  }
+  if (emptyStamps) {
+    writeResults.push(
+      await upsertMany('stamp_assets', INITIAL_STAMPS.map(mapStamp.toRow))
+    );
+  }
+  return writeResults.length > 0 && writeResults.every(Boolean);
+}
+
+/* ------------------------------------------------------------------ */
+/* Writes (write-through upserts / deletes with success status)        */
+/* ------------------------------------------------------------------ */
+
+async function upsertMany(table: string, rows: Row[]): Promise<boolean> {
+  if (rows.length === 0) return true;
+  const { error } = await db().from(table).upsert(rows, { onConflict: 'id' });
+  if (error) {
+    reportError(`Failed to sync ${table}`, error);
+    return false;
+  }
+  onCloudSuccess?.();
   return true;
 }
 
-/* ------------------------------------------------------------------ */
-/* Writes (fire-and-forget upserts / deletes)                          */
-/* ------------------------------------------------------------------ */
+async function upsertProfilesSafe(users: UserProfile[]): Promise<boolean> {
+  if (users.length === 0) return true;
+  const rows = users.map(mapProfile.toRow);
+  const { error } = await db().from('profiles').upsert(rows, { onConflict: 'id' });
+  if (!error) {
+    onCloudSuccess?.();
+    return true;
+  }
 
-async function upsertMany(table: string, rows: Row[]) {
-  if (rows.length === 0) return;
-  const { error } = await db().from(table).upsert(rows, { onConflict: 'id' });
-  if (error) reportError(`Failed to sync ${table}`, error);
+  // Handle unique email collision when local & cloud rows share an email under different IDs
+  const isEmailConflict = error.code === '23505' || /profiles_email_key|duplicate key/i.test(error.message || '');
+  if (!isEmailConflict) {
+    reportError('Failed to sync profiles', error);
+    return false;
+  }
+
+  let allOk = true;
+  for (const row of rows) {
+    const single = await db().from('profiles').upsert([row], { onConflict: 'id' });
+    if (!single.error) continue;
+    if (single.error.code === '23505' || /profiles_email_key|duplicate key/i.test(single.error.message || '')) {
+      const { id: _ignoreId, ...fieldsWithoutId } = row;
+      const byEmail = await db().from('profiles').update(fieldsWithoutId).ilike('email', row.email);
+      if (byEmail.error) {
+        reportError('Failed to sync profiles', byEmail.error);
+        allOk = false;
+      }
+    } else {
+      reportError('Failed to sync profiles', single.error);
+      allOk = false;
+    }
+  }
+  if (allOk) onCloudSuccess?.();
+  return allOk;
 }
 
-async function deleteRow(table: string, id: string) {
+async function deleteRow(table: string, id: string): Promise<boolean> {
   const { error } = await db().from(table).delete().eq('id', id);
-  if (error) reportError(`Failed to delete from ${table}`, error);
+  if (error) {
+    reportError(`Failed to delete from ${table}`, error);
+    return false;
+  }
+  onCloudSuccess?.();
+  return true;
 }
 
-export async function pushAll(data: CloudData) {
-  await Promise.all([
-    upsertMany('profiles', data.users.map(mapProfile.toRow)),
+export async function pushAll(data: CloudData): Promise<boolean> {
+  const results = await Promise.all([
+    upsertProfilesSafe(data.users),
     upsertMany('application_types', data.applicationTypes.map(mapApplicationType.toRow)),
     upsertMany('applications', data.applications.map(mapApplication.toRow)),
     upsertMany('signature_assets', data.signatures.map(mapSignature.toRow)),
@@ -432,13 +510,14 @@ export async function pushAll(data: CloudData) {
     upsertMany('audit_logs', data.auditLogs.map(mapAuditLog.toRow)),
     upsertMany('notifications', data.notifications.map(mapNotification.toRow))
   ]);
+  return results.every(Boolean);
 }
 
 /**
  * Remove every row from every ApplyEase table (full factory reset).
  * Used exclusively by the administrator "reset to defaults" action.
  */
-export async function wipeCloud() {
+export async function wipeCloud(): Promise<boolean> {
   const tables = [
     'notifications',
     'audit_logs',
@@ -448,10 +527,15 @@ export async function wipeCloud() {
     'stamp_assets',
     'profiles'
   ];
+  let allOk = true;
   for (const table of tables) {
     const { error } = await db().from(table).delete().neq('id', '___impossible___');
-    if (error) reportError(`Failed to clear ${table}`, error);
+    if (error) {
+      reportError(`Failed to clear ${table}`, error);
+      allOk = false;
+    }
   }
+  return allOk;
 }
 
 export const cloud = {
@@ -460,7 +544,7 @@ export const cloud = {
     return isCloudConfigured();
   },
 
-  pushUsers: (users: UserProfile[]) => upsertMany('profiles', users.map(mapProfile.toRow)),
+  pushUsers: (users: UserProfile[]) => upsertProfilesSafe(users),
   deleteUser: (id: string) => deleteRow('profiles', id),
 
   pushApplication: (app: Application) => upsertMany('applications', [mapApplication.toRow(app)]),

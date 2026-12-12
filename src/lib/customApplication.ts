@@ -19,7 +19,7 @@ import {
   UserProfile,
   WorkflowStageDefinition
 } from '../types';
-import { isSigningOfficer } from './access';
+import { isSigningOfficer, sameText } from './access';
 
 export const CUSTOM_APPLICATION_ID_PREFIX = 'custom:';
 
@@ -57,10 +57,10 @@ export function listSignatoryOptions(
       hasSignature: signatures.some(
         asset =>
           asset.active &&
-          asset.department === user.department &&
-          asset.ownerName.trim().toLowerCase() === user.name.trim().toLowerCase()
+          sameText(asset.department, user.department) &&
+          sameText(asset.ownerName, user.name)
       ),
-      hasStamp: stamps.some(stamp => stamp.active && stamp.department === user.department)
+      hasStamp: stamps.some(stamp => stamp.active && sameText(stamp.department, user.department))
     }))
     .sort((a, b) => Number(b.hasSignature) - Number(a.hasSignature) || a.name.localeCompare(b.name));
 }

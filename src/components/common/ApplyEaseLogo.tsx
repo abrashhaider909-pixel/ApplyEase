@@ -14,10 +14,10 @@ export const ApplyEaseLogo: React.FC<LogoProps> = ({
   textColor = 'text-navy-950'
 }) => {
   const sizeMap = {
-    sm: { img: 'w-6 h-6', text: 'text-base' },
-    md: { img: 'w-8 h-8', text: 'text-xl' },
-    lg: { img: 'w-10 h-10', text: 'text-2xl' },
-    xl: { img: 'w-14 h-14', text: 'text-3xl' }
+    sm: { img: 'w-6 h-6', text: 'text-sm sm:text-base' },
+    md: { img: 'w-7 h-7 sm:w-8 sm:h-8', text: 'text-lg sm:text-xl' },
+    lg: { img: 'w-9 h-9 sm:w-10 sm:h-10', text: 'text-xl sm:text-2xl' },
+    xl: { img: 'w-11 h-11 sm:w-14 sm:h-14', text: 'text-2xl sm:text-3xl' }
   };
 
   const currentSize = sizeMap[size];

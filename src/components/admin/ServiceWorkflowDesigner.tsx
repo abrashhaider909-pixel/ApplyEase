@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
 import { toast } from '../../lib/toast';
-import { isSigningTitle } from '../../lib/access';
+import { isSigningTitle, sameText } from '../../lib/access';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   ApplicationType,
@@ -72,6 +72,25 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
   const [dirty, setDirty] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ApplicationType | null>(null);
+  const [pendingSwitchTypeId, setPendingSwitchTypeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (applicationTypes.length === 0) {
+      setSelectedTypeId('');
+      setStages([]);
+      setDirty(false);
+      return;
+    }
+    const target = applicationTypes.find((t) => t.id === selectedTypeId);
+    if (!target) {
+      const first = applicationTypes[0];
+      setSelectedTypeId(first.id);
+      setStages(JSON.parse(JSON.stringify(first.workflowDefinition.stages || [])));
+      setDirty(false);
+    } else if (!dirty) {
+      setStages(JSON.parse(JSON.stringify(target.workflowDefinition.stages || [])));
+    }
+  }, [applicationTypes, selectedTypeId, dirty]);
 
   // New service form
   const [draft, setDraft] = useState({
@@ -96,12 +115,20 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
 
   const staff = users.filter(u => u.role === 'staff');
 
-  const selectType = (typeId: string) => {
-    if (dirty && !confirm('Discard unsaved workflow changes?')) return;
+  const applyTypeSelection = (typeId: string) => {
     setSelectedTypeId(typeId);
     const target = applicationTypes.find(t => t.id === typeId);
     setStages(JSON.parse(JSON.stringify(target?.workflowDefinition.stages || [])));
     setDirty(false);
+  };
+
+  const selectType = (typeId: string) => {
+    if (typeId === selectedTypeId) return;
+    if (dirty) {
+      setPendingSwitchTypeId(typeId);
+      return;
+    }
+    applyTypeSelection(typeId);
   };
 
   const updateStage = (index: number, patch: Partial<WorkflowStageDefinition>) => {
@@ -255,23 +282,23 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
     : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
             <span>Administration</span>
             <span aria-hidden="true">·</span>
             <span>Services</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Services & Workflows</h1>
+          <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">Services & Workflows</h1>
           <p className="text-xs text-slate-500 mt-1">
             Create a service, then define every stage it passes through: the department, the officer,
             the deadline, and whether it carries a signature and seal.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => onNavigateTab('admin-form-builder')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
@@ -289,7 +316,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Service list */}
         <aside className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
@@ -365,7 +392,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
             </div>
           ) : (
             <>
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">{selectedType.title}</h2>
@@ -374,7 +401,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                       {stages.length === 1 ? '' : 's'} · changes apply to new submissions only
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => setDeleteTarget(selectedType)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg"
@@ -413,8 +440,8 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
 
               <div className="space-y-3">
                 {stages.map((stage, index) => {
-                  const deptStaff = staff.filter(u => u.department === stage.assignedDepartment);
-                  const otherStaff = staff.filter(u => u.department !== stage.assignedDepartment);
+                  const deptStaff = staff.filter(u => sameText(u.department, stage.assignedDepartment));
+                  const otherStaff = staff.filter(u => !sameText(u.department, stage.assignedDepartment));
                   const hasSigningOfficer = deptStaff.some(person => isSigningTitle(person.designation));
                   const signingStage = stage.requiresSignature || stage.requiresStamp;
                   return (
@@ -608,17 +635,17 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
 
       {/* New service modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm animate-[overlay-in_120ms_ease-out]" onClick={() => setShowCreate(false)} />
-          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 animate-[palette-in_140ms_ease-out]">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 animate-[palette-in_140ms_ease-out] max-h-[90dvh] flex flex-col">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-200 shrink-0">
               <h2 className="text-sm font-bold text-slate-900">Create a new service</h2>
               <button onClick={() => setShowCreate(false)} className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
+            <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 min-h-0">
               <label className="block space-y-1">
                 <span className="text-[11px] font-semibold text-slate-600">Service title</span>
                 <input
@@ -629,7 +656,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                 />
               </label>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
                   <span className="text-[11px] font-semibold text-slate-600">Key (URL-safe)</span>
                   <input
@@ -664,8 +691,8 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                 />
               </label>
 
-              <div className="grid grid-cols-3 gap-3">
-                <label className="block space-y-1 col-span-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="block space-y-1 sm:col-span-1">
                   <span className="text-[11px] font-semibold text-slate-600">Days</span>
                   <input
                     type="number"
@@ -675,7 +702,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                   />
                 </label>
-                <label className="block space-y-1 col-span-2">
+                <label className="block space-y-1 sm:col-span-2">
                   <span className="text-[11px] font-semibold text-slate-600">First department</span>
                   <input
                     list="applyease-departments"
@@ -720,6 +747,21 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
         tone="danger"
         onConfirm={confirmDeleteService}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingSwitchTypeId)}
+        title="Discard unsaved workflow changes?"
+        description="You have unpublished edits on the current service workflow. Switching to another service will discard those unsaved changes."
+        confirmLabel="Discard & Switch"
+        tone="danger"
+        onConfirm={() => {
+          if (pendingSwitchTypeId) {
+            applyTypeSelection(pendingSwitchTypeId);
+          }
+          setPendingSwitchTypeId(null);
+        }}
+        onCancel={() => setPendingSwitchTypeId(null)}
       />
     </div>
   );

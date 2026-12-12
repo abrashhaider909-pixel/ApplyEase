@@ -85,7 +85,8 @@ export function renderDocumentText(
   Object.keys(form).forEach(key => {
     const val = form[key];
     const valStr = typeof val === 'object' ? JSON.stringify(val) : String(val ?? '');
-    text = text.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), valStr);
+    const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`\\{\\{${escapedKey}\\}\\}`, 'g'), valStr);
   });
 
   return text;

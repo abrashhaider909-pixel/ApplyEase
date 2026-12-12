@@ -13,8 +13,8 @@ async function startServer() {
   const app = express();
 
   // Server-side Gemini proxy endpoint (keeps API keys off the client)
-  app.all('/api/chat', (req, res) => {
-    void chatHandler(req, res);
+  app.all('/api/chat', express.json({ limit: '1mb' }), (req, res, next) => {
+    Promise.resolve(chatHandler(req, res)).catch(next);
   });
 
   if (isProd) {

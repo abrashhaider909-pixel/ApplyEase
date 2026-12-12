@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
+import { toast } from '../../lib/toast';
 import { OfficialDocumentTemplate, SignatureSlot, StampSlot, Application } from '../../types';
 import { renderDocumentText } from '../../lib/pdfGenerator';
 import { buildOfficialDocumentPdf } from '../../lib/officialPdf';
@@ -49,6 +50,27 @@ export const DocumentTemplateDesigner: React.FC = () => {
   const [template, setTemplate] = useState<OfficialDocumentTemplate>(() => {
     return JSON.parse(JSON.stringify(selectedType?.documentTemplate || EMPTY_DOC_TEMPLATE));
   });
+  const lastLoadedSourceRef = useRef<string>(
+    JSON.stringify(selectedType?.documentTemplate || EMPTY_DOC_TEMPLATE)
+  );
+
+  useEffect(() => {
+    if (applicationTypes.length === 0) return;
+    const target = applicationTypes.find((t) => t.id === selectedTypeId);
+    if (!target) {
+      const first = applicationTypes[0];
+      const nextJson = JSON.stringify(first.documentTemplate);
+      setSelectedTypeId(first.id);
+      setTemplate(JSON.parse(nextJson));
+      lastLoadedSourceRef.current = nextJson;
+      return;
+    }
+    const latestJson = JSON.stringify(target.documentTemplate);
+    if (JSON.stringify(template) === lastLoadedSourceRef.current && latestJson !== lastLoadedSourceRef.current) {
+      setTemplate(JSON.parse(latestJson));
+      lastLoadedSourceRef.current = latestJson;
+    }
+  }, [applicationTypes, selectedTypeId, template]);
 
   // Sample student for realistic preview
   const sampleApplication = {
@@ -92,12 +114,18 @@ export const DocumentTemplateDesigner: React.FC = () => {
     setSelectedTypeId(typeId);
     const target = applicationTypes.find((t) => t.id === typeId);
     if (target) {
-      setTemplate(JSON.parse(JSON.stringify(target.documentTemplate)));
+      const nextJson = JSON.stringify(target.documentTemplate);
+      setTemplate(JSON.parse(nextJson));
+      lastLoadedSourceRef.current = nextJson;
     }
   };
 
   const handleSave = () => {
+    const nextVersion = selectedType.documentTemplate.version + 1;
+    const savedTemplate = { ...template, version: nextVersion };
+    lastLoadedSourceRef.current = JSON.stringify(savedTemplate);
     saveDocumentTemplate(selectedType.id, template);
+    setTemplate(savedTemplate);
     setSaveNotice('Official Document Template saved and updated!');
     setTimeout(() => setSaveNotice(null), 4000);
   };
@@ -144,7 +172,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
       if (!dataUrl) throw new Error('the PDF renderer returned no data');
       downloadDataUrl(dataUrl, `Template_Preview_${selectedType.key}.pdf`);
     } catch (e: any) {
-      alert('PDF generation error: ' + e.message);
+      toast('error', 'PDF generation error', e?.message || 'Could not generate preview PDF.');
     } finally {
       setIsExporting(false);
     }
@@ -225,11 +253,11 @@ export const DocumentTemplateDesigner: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
             Official Document Template Designer
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -237,7 +265,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleTestDownloadPdf}
             disabled={isExporting}
@@ -267,15 +295,15 @@ export const DocumentTemplateDesigner: React.FC = () => {
       )}
 
       {/* Control Selector Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
           <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
             Document for Application:
           </label>
           <select
             value={selectedTypeId}
             onChange={(e) => handleSelectType(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold text-slate-800"
+            className="w-full sm:w-auto px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-semibold text-slate-800"
           >
             {applicationTypes.map((t) => (
               <option key={t.id} value={t.id}>
@@ -285,10 +313,10 @@ export const DocumentTemplateDesigner: React.FC = () => {
           </select>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium">
           <button
             onClick={() => setActiveTab('visual')}
-            className={`px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-none px-3 py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'visual'
                 ? 'bg-white text-slate-900 font-semibold shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -299,7 +327,7 @@ export const DocumentTemplateDesigner: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('properties')}
-            className={`px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-none px-3 py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'properties'
                 ? 'bg-white text-slate-900 font-semibold shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -312,12 +340,12 @@ export const DocumentTemplateDesigner: React.FC = () => {
       </div>
 
       {/* Visual Canvas vs Properties Editor */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left / Center: Interactive A4 Page Viewport */}
-        <div className={`${activeTab === 'visual' ? 'lg:col-span-8' : 'lg:col-span-7'} flex justify-center bg-slate-200 p-4 sm:p-8 rounded-2xl border border-slate-300 overflow-x-auto`}>
+        <div className={`${activeTab === 'visual' ? 'lg:col-span-8' : 'lg:col-span-7'} bg-slate-200 p-3 sm:p-8 rounded-2xl border border-slate-300 overflow-x-auto`}>
           <div
             id="document-designer-canvas-preview"
-            className="w-[680px] min-h-[920px] bg-white border border-slate-400 p-10 shadow-xl relative text-slate-900 flex flex-col justify-between select-none"
+            className="mx-auto w-[680px] min-h-[920px] bg-white border border-slate-400 p-10 shadow-xl relative text-slate-900 flex flex-col justify-between select-none"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             {/* Watermark Crest */}
@@ -501,9 +529,13 @@ export const DocumentTemplateDesigner: React.FC = () => {
                           type="text"
                           value={slot.roleTitle}
                           onChange={(e) => {
-                            const copy = [...template.signatureSlots];
-                            copy[sIdx].roleTitle = e.target.value;
-                            setTemplate({ ...template, signatureSlots: copy });
+                            const val = e.target.value;
+                            setTemplate((prev) => ({
+                              ...prev,
+                              signatureSlots: prev.signatureSlots.map((item, idx) =>
+                                idx === sIdx ? { ...item, roleTitle: val } : item
+                              )
+                            }));
                           }}
                           className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded"
                         />
@@ -558,9 +590,13 @@ export const DocumentTemplateDesigner: React.FC = () => {
                           max="85"
                           value={slot.xPercent}
                           onChange={(e) => {
-                            const copy = [...template.stampSlots];
-                            copy[stIdx].xPercent = Number(e.target.value);
-                            setTemplate({ ...template, stampSlots: copy });
+                            const nextX = Number(e.target.value);
+                            setTemplate((prev) => ({
+                              ...prev,
+                              stampSlots: prev.stampSlots.map((item, idx) =>
+                                idx === stIdx ? { ...item, xPercent: nextX } : item
+                              )
+                            }));
                           }}
                           className="w-full accent-[#b91c1c]"
                         />
@@ -578,9 +614,13 @@ export const DocumentTemplateDesigner: React.FC = () => {
                           max="25"
                           value={slot.rotationDeg}
                           onChange={(e) => {
-                            const copy = [...template.stampSlots];
-                            copy[stIdx].rotationDeg = Number(e.target.value);
-                            setTemplate({ ...template, stampSlots: copy });
+                            const nextRot = Number(e.target.value);
+                            setTemplate((prev) => ({
+                              ...prev,
+                              stampSlots: prev.stampSlots.map((item, idx) =>
+                                idx === stIdx ? { ...item, rotationDeg: nextRot } : item
+                              )
+                            }));
                           }}
                           className="w-full accent-[#b91c1c]"
                         />
@@ -653,9 +693,13 @@ export const DocumentTemplateDesigner: React.FC = () => {
                       rows={3}
                       value={para}
                       onChange={(e) => {
-                        const copy = [...template.bodyParagraphs];
-                        copy[pIdx] = e.target.value;
-                        setTemplate({ ...template, bodyParagraphs: copy });
+                        const val = e.target.value;
+                        setTemplate((prev) => ({
+                          ...prev,
+                          bodyParagraphs: prev.bodyParagraphs.map((item, idx) =>
+                            idx === pIdx ? val : item
+                          )
+                        }));
                       }}
                       className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                     />

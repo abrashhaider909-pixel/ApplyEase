@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
+import { toast } from '../../lib/toast';
 import { ApplicationType, FormFieldDefinition, UploadedDocument } from '../../types';
 import {
   FileText,
@@ -92,8 +93,31 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
   const handleFileUpload = (
     requirementId: string,
     requirementName: string,
+    maxSizeMB: number,
+    acceptedFormats: string[],
     file: File
   ) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    if (
+      acceptedFormats.length > 0 &&
+      !acceptedFormats.map((f) => f.toLowerCase()).includes(ext)
+    ) {
+      toast(
+        'error',
+        'Unsupported file format',
+        `"${file.name}" must be one of: ${acceptedFormats.map((f) => f.toUpperCase()).join(', ')}.`
+      );
+      return;
+    }
+    if (file.size > maxSizeMB * 1024 * 1024) {
+      toast(
+        'error',
+        'File too large',
+        `"${file.name}" exceeds the ${maxSizeMB} MB limit for ${requirementName}.`
+      );
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (e) => {
       const dataUrl = e.target?.result as string;
@@ -113,6 +137,12 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
         ...prev.filter((d) => d.requirementId !== requirementId),
         newDoc
       ]);
+      setErrors((prev) => {
+        if (!prev[`doc_${requirementId}`]) return prev;
+        const copy = { ...prev };
+        delete copy[`doc_${requirementId}`];
+        return copy;
+      });
     };
     reader.readAsDataURL(file);
   };
@@ -186,7 +216,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
     }
 
     if (isPreviewMode) {
-      alert('Validation passed! In preview mode, application is not submitted.');
+      toast('success', 'Preview validation passed', 'All fields and requirements are valid. Preview submissions are not recorded.');
       return;
     }
 
@@ -201,20 +231,20 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
 
       onSubmitted(created.referenceNumber);
     } catch (err: any) {
-      alert('Submission failed: ' + err.message);
+      toast('error', 'Submission failed', err?.message || 'Could not submit application.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-6">
       {/* Header & Back Button */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors min-h-[36px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Catalog</span>
@@ -230,8 +260,8 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
       {/* Main Form Container */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {/* Banner */}
-        <div className="bg-[#b91c1c] p-6 text-white">
-          <h2 className="text-xl font-bold tracking-tight">
+        <div className="bg-[#b91c1c] p-4 sm:p-6 text-white">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight">
             {formConfig.title || applicationType.title}
           </h2>
           <p className="text-xs text-red-100 mt-1 max-w-2xl leading-relaxed">
@@ -246,7 +276,7 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-8">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-6 sm:space-y-8">
           {formConfig.fields.length === 0 && (
             <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 leading-relaxed">
               <strong className="block mb-1">This service is not ready yet</strong>
@@ -294,9 +324,9 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                           type="text"
                           value={formData[field.id] || ''}
                           readOnly
-                          className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium cursor-not-allowed select-none"
+                          className="w-full pl-3 pr-28 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium cursor-not-allowed select-none"
                         />
-                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium">
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium pointer-events-none">
                           Verified Profile
                         </span>
                       </div>
@@ -408,8 +438,8 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                               <Upload className="w-4 h-4" />
                             )}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <h4 className="text-xs font-bold text-slate-900">
                                 {docReq.name}
                               </h4>
@@ -455,8 +485,15 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (file) {
-                                    handleFileUpload(docReq.id, docReq.name, file);
+                                    handleFileUpload(
+                                      docReq.id,
+                                      docReq.name,
+                                      docReq.maxSizeMB || 5,
+                                      docReq.acceptedFormats || [],
+                                      file
+                                    );
                                   }
+                                  e.target.value = '';
                                 }}
                                 className="hidden"
                               />
@@ -481,9 +518,9 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
           {/* Section 3: Fee Payment Requirement (if applicable) */}
           {formConfig.feeRules.required && (
             <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-                  <DollarSign className="w-4 h-4 text-amber-600" />
+                  <DollarSign className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>Fee Requirement: ${formConfig.feeRules.amount} USD</span>
                 </div>
                 <span className="text-[11px] font-medium text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded">
@@ -522,13 +559,31 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) {
+                          const ext = file.name.split('.').pop()?.toLowerCase() || '';
+                          if (!['pdf', 'png', 'jpg', 'jpeg'].includes(ext)) {
+                            toast('error', 'Unsupported file format', 'Payment receipt must be a PDF, PNG, or JPG file.');
+                            e.target.value = '';
+                            return;
+                          }
+                          if (file.size > 5 * 1024 * 1024) {
+                            toast('error', 'File too large', 'Payment receipt cannot exceed 5 MB.');
+                            e.target.value = '';
+                            return;
+                          }
                           const reader = new FileReader();
                           reader.onload = (ev) => {
                             setFeeReceiptUrl(ev.target?.result as string);
                             setFeeReceiptName(file.name);
+                            setErrors((prev) => {
+                              if (!prev['fee_receipt']) return prev;
+                              const copy = { ...prev };
+                              delete copy['fee_receipt'];
+                              return copy;
+                            });
                           };
                           reader.readAsDataURL(file);
                         }
+                        e.target.value = '';
                       }}
                       className="hidden"
                     />
@@ -589,18 +644,18 @@ export const DynamicApplicationForm: React.FC<DynamicApplicationFormProps> = ({
           )}
 
           {/* Submit Controls */}
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+              className="px-4 py-2.5 sm:py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || formConfig.fields.length === 0}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] disabled:bg-slate-400 rounded-lg transition-colors shadow-sm"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] disabled:bg-slate-400 rounded-lg transition-colors shadow-sm"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isSubmitting ? 'Submitting...' : 'Submit Application'}</span>

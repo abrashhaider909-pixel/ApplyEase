@@ -8,6 +8,8 @@ import { renderDocumentText } from '../../lib/pdfGenerator';
 import { buildOfficialDocumentPdf } from '../../lib/officialPdf';
 import { PDF_RENDER_VERSION } from '../../lib/officialPdf';
 import { downloadDataUrl } from '../../lib/download';
+import { customDocumentTemplate, isCustomApplication } from '../../lib/customApplication';
+import { toast } from '../../lib/toast';
 import { VerificationQr } from '../common/VerificationQr';
 import {
   Clock,
@@ -44,6 +46,9 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
   const [previewDoc, setPreviewDoc] = useState<UploadedDocument | null>(null);
 
   const appType = applicationTypes.find((t) => t.id === application.applicationTypeId);
+  const docTemplate =
+    appType?.documentTemplate ??
+    (isCustomApplication(application) ? customDocumentTemplate(application.applicationTypeTitle) : undefined);
   const currentStage = application.stageInstances[application.currentStageIndex];
   const isCompleted = application.status === 'completed';
   const issuedDoc = application.issuedDocument;
@@ -61,16 +66,15 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
           ? issuedDoc.pdfDataUrl
           : undefined;
       if (!dataUrl) {
-        const template = applicationTypes.find(t => t.id === application.applicationTypeId)?.documentTemplate;
-        dataUrl = (await buildOfficialDocumentPdf(application, template)) || undefined;
+        dataUrl = (await buildOfficialDocumentPdf(application, docTemplate)) || undefined;
       }
       if (!dataUrl) {
-        alert('The document PDF could not be generated.');
+        toast('error', 'PDF unavailable', 'The document PDF could not be generated.');
         return;
       }
       downloadDataUrl(dataUrl, `${application.referenceNumber}_Official_Certificate.pdf`);
     } catch (e: any) {
-      alert('Could not export PDF: ' + e.message);
+      toast('error', 'Could not export PDF', e?.message || 'Unexpected PDF error.');
     } finally {
       setIsExportingPdf(false);
     }
@@ -78,7 +82,7 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
 
   const handleResubmitCorrection = () => {
     if (!correctionText.trim()) {
-      alert('Please provide an explanatory response before resubmitting.');
+      toast('warning', 'Response required', 'Please provide an explanatory response before resubmitting.');
       return;
     }
     setIsSubmittingCorrection(true);
@@ -87,28 +91,29 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
         applicationId: application.id,
         updatedFormData: {
           ...application.formData,
-          student_correction_response: correctionText
+          student_correction_response: correctionText.trim()
         }
       });
-      alert('Correction submitted! Review will now resume.');
+      setCorrectionText('');
+      toast('success', 'Correction submitted', 'Your clarification has been sent and review will now resume.');
     } finally {
       setIsSubmittingCorrection(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Back button and quick actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors self-start"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors self-start min-h-[36px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Applications</span>
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {isCompleted && (
             <button
               onClick={handleDownloadPdf}
@@ -133,10 +138,10 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
       </div>
 
       {/* Overview Header Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-100 pb-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="font-mono text-xs font-bold text-[#b91c1c] bg-slate-100 px-2 py-0.5 rounded">
                 {application.referenceNumber}
               </span>
@@ -144,13 +149,13 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
               <span className="text-slate-400 text-xs">·</span>
               <span className="text-xs text-slate-500 font-mono">v{application.templateVersion} Form</span>
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight break-words">
               {application.applicationTypeTitle}
             </h1>
           </div>
 
           {/* Quick Metrics */}
-          <div className="flex items-center gap-4 text-xs text-slate-600">
+          <div className="flex items-center gap-4 text-xs text-slate-600 shrink-0">
             <div>
               <span className="text-[11px] text-slate-400 block">Submitted On</span>
               <span className="font-medium text-slate-800">
@@ -222,7 +227,7 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
               Workflow Progression Pipeline
             </h3>
             {/* Color Legend */}
-            <div className="flex items-center gap-4 text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-emerald-600 inline-block shrink-0 shadow-xs" />
                 <span className="font-semibold text-emerald-900">Green = Completed</span>
@@ -238,8 +243,46 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
             </div>
           </div>
 
-          {/* Connected Circles / Disks Bar */}
-          <div className="p-4 sm:p-6 bg-slate-50/70 rounded-2xl border border-slate-200 overflow-x-auto">
+          {/* Mobile Vertical Progression Pipeline */}
+          <div className="sm:hidden p-3.5 bg-slate-50/70 rounded-2xl border border-slate-200 space-y-3">
+            {application.stageInstances.map((stg, idx) => {
+              const isPast = stg.status === 'completed';
+              const isCurrent = idx === application.currentStageIndex && !isCompleted;
+              return (
+                <div key={`m-${stg.stageId}`} className="flex items-start gap-3">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                      isPast
+                        ? 'bg-emerald-600 text-white'
+                        : isCurrent
+                        ? 'bg-yellow-400 text-yellow-950 ring-2 ring-yellow-200'
+                        : 'bg-slate-200 text-slate-500'
+                    }`}
+                  >
+                    {isPast ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
+                  </div>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h5 className="text-xs font-bold text-slate-900">{stg.name}</h5>
+                      {isPast ? (
+                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                          Completed
+                        </span>
+                      ) : isCurrent ? (
+                        <span className="text-[10px] font-bold text-yellow-950 bg-yellow-100 px-1.5 py-0.5 rounded border border-yellow-300">
+                          Active Stage
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">{stg.assignedDepartment}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Connected Circles / Disks Bar (Tablet & Desktop) */}
+          <div className="hidden sm:block p-4 sm:p-6 bg-slate-50/70 rounded-2xl border border-slate-200 overflow-x-auto">
             <div className="flex items-start min-w-[580px] justify-between relative">
               {application.stageInstances.map((stg, idx) => {
                 const isPast = stg.status === 'completed';
@@ -330,12 +373,12 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
         {/* Left Column (2 Cols on desktop) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Submitted Form Details */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
               Submitted Information
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 text-xs">
               <div>
                 <span className="text-slate-400 block mb-0.5">Applicant Name</span>
                 <span className="font-semibold text-slate-900">
@@ -356,7 +399,7 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
               </div>
               <div>
                 <span className="text-slate-400 block mb-0.5">University Email</span>
-                <span className="font-medium text-slate-800 font-mono">
+                <span className="font-medium text-slate-800 font-mono break-all">
                   {application.studentSnapshot.email}
                 </span>
               </div>
@@ -373,7 +416,7 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
                 return (
                   <div key={key} className={typeof val === 'string' && val.length > 50 ? 'sm:col-span-2' : ''}>
                     <span className="text-slate-400 block mb-0.5">{formattedLabel}</span>
-                    <span className="font-medium text-slate-800">
+                    <span className="font-medium text-slate-800 break-words">
                       {typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val || '—')}
                     </span>
                   </div>
@@ -391,18 +434,18 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
                   {application.uploadedDocuments.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <FileText className="w-4 h-4 text-slate-500 shrink-0" />
-                        <div className="truncate">
+                        <div className="min-w-0 truncate">
                           <span className="font-semibold text-slate-900 block truncate">
                             {doc.requirementName}
                           </span>
                           <button
                             type="button"
                             onClick={() => setPreviewDoc(doc)}
-                            className="text-[11px] text-slate-500 hover:text-[#b91c1c] font-mono underline decoration-dotted underline-offset-2"
+                            className="text-[11px] text-slate-500 hover:text-[#b91c1c] font-mono underline decoration-dotted underline-offset-2 truncate max-w-full text-left"
                           >
                             {doc.fileName} • {(doc.fileSize / 1024).toFixed(0)} KB
                           </button>
@@ -434,16 +477,16 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
           </div>
 
           {/* If Application is Completed: Official Issued Document Live Render & Certificate Preview */}
-          {isCompleted && issuedDoc && appType && (
+          {isCompleted && issuedDoc && docTemplate && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="bg-slate-900 p-4 text-white flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                  <div>
+              <div className="bg-slate-900 p-3.5 sm:p-4 text-white flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
                     <h3 className="text-xs font-bold uppercase tracking-wider">
                       Official Issued Document Preview
                     </h3>
-                    <p className="text-[10px] text-slate-400 font-mono">
+                    <p className="text-[10px] text-slate-400 font-mono truncate">
                       Doc #{issuedDoc.documentNumber} • Auth Code: {issuedDoc.verificationCode}
                     </p>
                   </div>
@@ -451,7 +494,7 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
 
                 <button
                   onClick={handleDownloadPdf}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] rounded-lg transition-colors shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] rounded-lg transition-colors shadow-xs shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download PDF</span>
@@ -459,10 +502,10 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
               </div>
 
               {/* Printable Official Document Container (used for both preview and html2canvas PDF rendering) */}
-              <div className="p-4 sm:p-8 bg-slate-100 flex justify-center overflow-x-auto">
+              <div className="p-3 sm:p-8 bg-slate-100 overflow-x-auto">
                 <div
                   id="official-document-render-container"
-                  className="w-[680px] min-h-[920px] bg-white border border-slate-300 p-10 shadow-lg text-slate-900 relative flex flex-col justify-between"
+                  className="mx-auto w-[680px] min-h-[920px] bg-white border border-slate-300 p-10 shadow-lg text-slate-900 relative flex flex-col justify-between"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 >
                   {/* Watermark Crest behind document */}
@@ -512,16 +555,16 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
                     {/* Document Title */}
                     <div className="text-center my-6">
                       <h1 className="text-lg font-extrabold tracking-wider text-[#b91c1c] border-y border-slate-200 py-1.5 uppercase">
-                        {appType.documentTemplate.title}
+                        {docTemplate.title}
                       </h1>
                       <p className="text-[10px] font-medium text-slate-500 mt-1 italic">
-                        {appType.documentTemplate.subtitle || 'Official Sanction Order'}
+                        {docTemplate.subtitle || 'Official Sanction Order'}
                       </p>
                     </div>
 
                     {/* Document Body Paragraphs */}
                     <div className="space-y-4 text-xs leading-relaxed text-slate-800 text-justify">
-                      {appType.documentTemplate.bodyParagraphs.map((para, pIdx) => (
+                      {docTemplate.bodyParagraphs.map((para, pIdx) => (
                         <p key={pIdx}>
                           {renderDocumentText(para, application)}
                         </p>
@@ -632,8 +675,8 @@ export const ApplicationTracker: React.FC<ApplicationTrackerProps> = ({
         </div>
 
         {/* Right Column: Detailed Chronological Timeline */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+        <div className="space-y-4 sm:space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
               Chronological Timeline & Audit Events
             </h3>

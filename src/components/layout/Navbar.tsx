@@ -80,7 +80,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-t-4 border-t-[#b91c1c] border-b border-red-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
         {/* Zone 1: Brand */}
         <div className="flex items-center gap-3 shrink-0">
           <button
@@ -153,7 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             onClick={() => setMobileOpen(true)}
-            className="lg:hidden p-2 -mr-1 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center -mr-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
             aria-label="Open navigation menu"
             aria-expanded={mobileOpen}
           >
@@ -171,12 +171,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-[overlay-in_120ms_ease-out]"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="absolute right-0 top-0 h-full w-80 max-w-[85vw] bg-white opacity-100 shadow-2xl border-l border-slate-200 flex flex-col animate-[sheet-in_140ms_ease-out]">
-            <div className="flex items-center justify-between px-5 h-16 border-b border-slate-200">
+          <div className="absolute right-0 top-0 h-full w-72 sm:w-80 max-w-[85vw] bg-white opacity-100 shadow-2xl border-l border-slate-200 flex flex-col animate-[sheet-in_140ms_ease-out]">
+            <div className="flex items-center justify-between px-4 sm:px-5 h-14 sm:h-16 border-b border-slate-200">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Menu</span>
               <button
                 onClick={() => setMobileOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" />

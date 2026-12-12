@@ -144,7 +144,7 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
   ];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div>
           <button
@@ -153,15 +153,15 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to catalog
           </button>
-          <h1 className="text-xl font-bold text-slate-900">Write your own application</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900">Write your own application</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Describe what you need, attach supporting files, and choose whose signature it needs. It goes straight to them.
           </p>
         </div>
       </div>
 
       {/* Stepper */}
-      <ol className="flex items-center gap-2 text-xs">
+      <ol className="flex flex-wrap items-center gap-2 text-xs">
         {steps.map((item, index) => {
           const Icon = item.icon;
           const done = step > item.id;
@@ -181,13 +181,13 @@ export const CustomApplicationForm: React.FC<CustomApplicationFormProps> = ({ on
                 {done ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
                 {item.label}
               </button>
-              {index < steps.length - 1 && <span className="w-4 h-px bg-slate-300" />}
+              {index < steps.length - 1 && <span className="hidden sm:inline-block w-4 h-px bg-slate-300" />}
             </li>
           );
         })}
       </ol>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
         {step === 1 && (
           <>
             <div>

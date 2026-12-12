@@ -1,18 +1,13 @@
 import React, { useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
 import {
-  ShieldCheck,
   Eye,
   EyeOff,
   AlertCircle,
   Loader2
 } from 'lucide-react';
 
-interface LoginPageProps {
-  onPublicVerifyClick?: () => void;
-}
-
-export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => {
+export const LoginPage: React.FC = () => {
   const { authenticate } = useApplyEaseStore();
 
   const [email, setEmail] = useState('');
@@ -51,47 +46,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
         <div className="absolute inset-0 bg-gradient-to-b from-slate-900/35 via-slate-900/25 to-red-950/45" />
       </div>
 
-      {/* Top Subtle Verification Action */}
-      <header className="relative z-10 py-3 px-4 sm:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/90 text-red-900 shadow-sm border border-red-100">
-            <img
-              src="/assets/aistudio/image_1d90d69f.png"
-              alt="MCS Logo"
-              className="w-5 h-5 rounded-full object-contain shrink-0"
-            />
-            <span className="font-bold tracking-wide">MCS</span>
-            <span className="text-red-300">|</span>
-            <span className="text-slate-700 font-medium hidden sm:inline">
-              Central Academic &amp; Administrative Clearance Portal
-            </span>
-          </div>
-
-          {onPublicVerifyClick && (
-            <button
-              onClick={onPublicVerifyClick}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-xs text-red-800 font-semibold shadow-sm border border-red-100 transition-colors"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-red-600" />
-              <span>Verify Issued Document</span>
-            </button>
-          )}
-        </div>
-      </header>
-
       {/* Centered Translucent Login Card (matching reference layout) */}
-      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-[390px] rounded-2xl bg-slate-800/72 backdrop-blur-md border border-white/20 shadow-2xl px-8 py-9 text-white">
+      <main className="relative z-10 flex-1 flex items-center justify-center p-3.5 sm:p-6">
+        <div className="w-full max-w-[380px] rounded-2xl bg-slate-800/75 backdrop-blur-md border border-white/20 shadow-2xl px-5 py-6 sm:px-8 sm:py-9 text-white">
           {/* Centered Logo & Brand */}
-          <div className="flex flex-col items-center text-center mb-7">
-            <div className="w-16 h-16 rounded-full bg-white p-1 shadow-lg mb-3 flex items-center justify-center">
+          <div className="flex flex-col items-center text-center mb-5 sm:mb-7">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white p-1 shadow-lg mb-2.5 sm:mb-3 flex items-center justify-center">
               <img
                 src="/assets/aistudio/image_1d90d69f.png"
                 alt="ApplyEase Brand Identity"
                 className="w-full h-full object-contain rounded-full"
               />
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
               Apply<span className="text-red-400">Ease</span>
             </h1>
             <p className="text-[11px] text-white/75 mt-1 tracking-wide">
@@ -106,8 +73,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
+          <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-4">
+            <div className="space-y-1">
               <label className="text-xs font-medium text-white/95 block">
                 Email Address
               </label>
@@ -117,11 +84,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@university.edu"
-                className="w-full px-3.5 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 rounded-md border border-white/30 focus:outline-none focus:ring-2 focus:ring-red-500 shadow-inner"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white text-slate-900 placeholder:text-slate-400 rounded-md border border-white/30 focus:outline-none focus:ring-2 focus:ring-red-500 shadow-inner"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className="text-xs font-medium text-white/95 block">
                 Password
               </label>
@@ -132,12 +99,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 rounded-md border border-white/30 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono shadow-inner"
+                  className="w-full pl-3.5 pr-11 py-2.5 text-base sm:text-sm bg-white text-slate-900 placeholder:text-slate-400 rounded-md border border-white/30 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono shadow-inner"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -148,7 +115,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-red-800/60 rounded-md transition-colors shadow-md flex items-center justify-center gap-2"
+              className="w-full mt-2 min-h-[44px] py-2.5 px-4 text-sm font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-red-800/60 rounded-md transition-colors shadow-md flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
@@ -161,7 +128,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onPublicVerifyClick }) => 
             </button>
           </form>
 
-          <p className="mt-6 text-center text-[11px] text-white/80">
+          <p className="mt-5 sm:mt-6 text-center text-[11px] text-white/80">
             ApplyEase · MCS Records Office
           </p>
         </div>

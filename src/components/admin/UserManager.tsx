@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
+import { toast } from '../../lib/toast';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { UserProfile, UserRole } from '../../types';
 import { DEPARTMENTS } from '../../lib/constants';
 import {
@@ -113,7 +115,7 @@ const AvatarUploadButton: React.FC<AvatarUploadButtonProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file (JPEG, PNG, WebP, etc.).');
+      toast('error', 'Invalid file type', 'Please select an image file (JPEG, PNG, WebP, etc.).');
       return;
     }
     setLoading(true);
@@ -121,7 +123,7 @@ const AvatarUploadButton: React.FC<AvatarUploadButtonProps> = ({
       const dataUrl = await compressImageToDataUrl(file, 256, 0.82);
       onChange(dataUrl);
     } catch {
-      alert('Could not read the selected image. Please try another file.');
+      toast('error', 'Image unreadable', 'Could not read the selected image. Please try another file.');
     } finally {
       setLoading(false);
       // Reset so the same file can be re-selected
@@ -173,6 +175,7 @@ export const UserManager: React.FC = () => {
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
+  const [deleteTargetUser, setDeleteTargetUser] = useState<UserProfile | null>(null);
 
   // Edit existing user
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
@@ -203,14 +206,17 @@ export const UserManager: React.FC = () => {
     e.preventDefault();
     if (!editingUser) return;
     if (!editName.trim() || !editEmail.trim()) {
-      alert('Name and email are required.');
+      toast('warning', 'Missing fields', 'Name and email are required.');
       return;
     }
     // Email uniqueness check (excluding the user being edited)
     const duplicate = users.find(
       u => u.id !== editingUser.id && u.email.toLowerCase() === editEmail.trim().toLowerCase()
     );
-    if (duplicate) { alert(`Email ${editEmail} is already used by another account.`); return; }
+    if (duplicate) {
+      toast('error', 'Duplicate email', `Email ${editEmail} is already used by another account.`);
+      return;
+    }
 
     updateUser(editingUser.id, {
       name: editName.trim(),
@@ -256,11 +262,11 @@ export const UserManager: React.FC = () => {
     e.preventDefault();
 
     if (!newName.trim() || !newEmail.trim() || !newPassword.trim()) {
-      alert('Please fill all required account fields.');
+      toast('warning', 'Missing fields', 'Please fill all required account fields.');
       return;
     }
     if (users.some((u) => u.email.toLowerCase() === newEmail.trim().toLowerCase())) {
-      alert(`An account with email ${newEmail} already exists.`);
+      toast('error', 'Duplicate email', `An account with email ${newEmail} already exists.`);
       return;
     }
 
@@ -307,11 +313,11 @@ export const UserManager: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
             User Credential & Account Provisioning
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -321,7 +327,7 @@ export const UserManager: React.FC = () => {
 
         <button
           onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs shrink-0"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] rounded-lg transition-colors shadow-xs shrink-0 self-start sm:self-auto"
         >
           <UserPlus className="w-4 h-4" />
           <span>Provision New Account</span>
@@ -339,13 +345,13 @@ export const UserManager: React.FC = () => {
       )}
 
       {/* ── Filter + Search ── */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium text-slate-600">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium text-slate-600">
           {(['all', 'student', 'staff'] as const).map((f) => (
             <button
               key={f}
               onClick={() => setRoleFilter(f)}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-md transition-colors ${
                 roleFilter === f
                   ? 'bg-white text-slate-900 font-semibold shadow-xs'
                   : 'hover:text-slate-900'
@@ -375,7 +381,7 @@ export const UserManager: React.FC = () => {
       {/* ── Users Table ── */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[660px] text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
                 <th className="py-3 px-4">User Details</th>
@@ -474,9 +480,7 @@ export const UserManager: React.FC = () => {
                         {!isAdmin && (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (confirm(`Remove account for ${u.name}?`)) deleteUser(u.id);
-                            }}
+                            onClick={() => setDeleteTargetUser(u)}
                             className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
                             title="Delete account"
                           >
@@ -495,8 +499,8 @@ export const UserManager: React.FC = () => {
 
       {/* ── Create User Modal ── */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4 sm:space-y-5 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-[#b91c1c]" />
@@ -690,8 +694,8 @@ export const UserManager: React.FC = () => {
 
       {/* ── Edit User Modal ── */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4 sm:space-y-5 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Pencil className="w-4 h-4 text-[#b91c1c]" />
@@ -806,6 +810,21 @@ export const UserManager: React.FC = () => {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTargetUser)}
+        title={`Remove account for ${deleteTargetUser?.name || ''}?`}
+        description="This permanently removes the user account from this workspace and cloud database. Historical application records retain their snapshots."
+        confirmLabel="Remove Account"
+        tone="danger"
+        onConfirm={() => {
+          if (deleteTargetUser) {
+            deleteUser(deleteTargetUser.id);
+            toast('success', 'Account removed', `${deleteTargetUser.name} has been deleted.`);
+          }
+          setDeleteTargetUser(null);
+        }}
+        onCancel={() => setDeleteTargetUser(null)}
+      />
     </div>
   );
 };
@@ -827,7 +846,7 @@ const AvatarEditPanel: React.FC<AvatarEditPanelProps> = ({ user, onSave, onRemov
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.');
+      toast('error', 'Invalid file type', 'Please select an image file.');
       return;
     }
     setLoading(true);
@@ -835,7 +854,7 @@ const AvatarEditPanel: React.FC<AvatarEditPanelProps> = ({ user, onSave, onRemov
       const dataUrl = await compressImageToDataUrl(file, 256, 0.82);
       setPreview(dataUrl);
     } catch {
-      alert('Could not read that image. Please try another file.');
+      toast('error', 'Image unreadable', 'Could not read that image. Please try another file.');
     } finally {
       setLoading(false);
       e.target.value = '';

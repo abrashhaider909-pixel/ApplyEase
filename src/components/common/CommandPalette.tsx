@@ -209,7 +209,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[6vh] sm:pt-[10vh] px-3 sm:px-4" role="dialog" aria-modal="true" aria-label="Command palette">
       <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-[overlay-in_120ms_ease-out]" onClick={onClose} />
 
       <div
@@ -280,7 +280,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ))}
         </div>
 
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+        <div className="hidden sm:flex px-4 py-2.5 bg-slate-50 border-t border-slate-100 items-center justify-between text-[10px] text-slate-500">
           <span className="inline-flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <kbd className="px-1 py-0.5 rounded border border-slate-300 bg-white font-mono">↑</kbd>

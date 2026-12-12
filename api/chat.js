@@ -1,26 +1,19 @@
 /**
- * /api/chat — server-side proxy for the Aria assistant (Vercel serverless function).
+ * /api/chat — server-side proxy for the Aria assistant.
  *
- * Vite inlines every `VITE_*` variable into the public JavaScript bundle at build
- * time. That means a key configured only as `VITE_GEMINI_API_KEY` is both (a)
- * frozen into the bundle at build time — so adding it later has no effect until a
- * redeploy — and (b) downloadable by anyone visiting the site.
- *
- * Keeping the request here means the key stays server-side, and the assistant
- * works as long as the variable exists in the Vercel project, with no rebuild
- * needed per key change.
- *
- * Accepted variable names (first one found wins):
- *   GEMINI_API_KEY, GOOGLE_API_KEY, VITE_GEMINI_API_KEY
+ * Uses the official @google/genai SDK with GEMINI_API_KEY strictly on the server.
+ * Accepted environment variable names (first found wins):
+ *   GEMINI_API_KEY, GOOGLE_API_KEY
  */
+
+import { GoogleGenAI } from '@google/genai';
 
 const MODEL_CANDIDATES = [
   process.env.GEMINI_MODEL?.trim(),
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
+  'gemini-4-hydrogen',
   'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
   'gemini-2.5-flash',
-  'gemini-flash-latest',
 ].filter(Boolean);
 
 const FALLBACK_SYSTEM_INSTRUCTION = `
@@ -38,7 +31,7 @@ Strict limits:
 - Do NOT fabricate deadlines, fee amounts or university policies.
 - Do NOT ask for or repeat passwords, full ID numbers or auth tokens.
 - If a policy is unknown, say so and suggest contacting the department.
-- Answer in 2-4 sentences unless a list is clearly better.`;
+- Answer in 2-4 sentences unless a list is clearly better.`.trim();
 
 function apiKey() {
   return (
@@ -50,6 +43,7 @@ function apiKey() {
 }
 
 function send(res, status, payload) {
+  if (res.headersSent) return;
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -69,23 +63,42 @@ async function readBody(req) {
   }
 }
 
-/** Gemini rejects `thinkingConfig` on models that do not reason, so scope it. */
-function wantsThinkingConfig(model) {
-  // Reasoning-capable flash models only; `-lite` variants reject the field.
-  return /^gemini-3(\.\d+)?-flash$/.test(model) || /^gemini-3\.\d+-flash$/i.test(model);
+function sanitizeHistory(history) {
+  if (!Array.isArray(history)) return [];
+  const turns = [];
+  for (const turn of history.slice(-20)) {
+    if (!turn || (turn.role !== 'user' && turn.role !== 'model') || !Array.isArray(turn.parts)) {
+      continue;
+    }
+    const text = turn.parts
+      .map((part) => (typeof part?.text === 'string' ? part.text.trim() : ''))
+      .filter(Boolean)
+      .join('\n');
+    if (!text) continue;
+    turns.push({ role: turn.role, parts: [{ text }] });
+  }
+  // Gemini expects conversation history to start with a user turn.
+  while (turns.length > 0 && turns[0].role !== 'user') {
+    turns.shift();
+  }
+  return turns;
 }
 
-function generationConfig(model, withThinking) {
-  const config = { maxOutputTokens: 700, temperature: 0.6 };
-  if (withThinking && wantsThinkingConfig(model)) config.thinkingConfig = { thinkingBudget: 0 };
-  return config;
+function extractStatus(error) {
+  const status = Number(error?.status || error?.statusCode || error?.code);
+  if (Number.isFinite(status) && status >= 400) return status;
+  const msg = String(error?.message || '');
+  const match = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(msg);
+  return match ? Number(match[1]) : 502;
 }
 
 export default async function handler(req, res) {
-  // Health probe: lets the UI know whether the assistant is usable here without
-  // spending a Gemini request.
   if (req.method === 'GET') {
-    return send(res, 200, { configured: Boolean(apiKey()), transport: 'server', models: MODEL_CANDIDATES });
+    return send(res, 200, {
+      configured: Boolean(apiKey()),
+      transport: 'server',
+      models: MODEL_CANDIDATES,
+    });
   }
 
   if (req.method !== 'POST') {
@@ -94,80 +107,77 @@ export default async function handler(req, res) {
   }
 
   const key = apiKey();
-  if (!key) return send(res, 503, { error: 'not_configured' });
+  if (!key) {
+    return send(res, 503, { error: 'not_configured' });
+  }
 
   const body = await readBody(req);
   if (!body || typeof body.message !== 'string' || !body.message.trim()) {
-    return send(res, 400, { error: 'bad_request' });
+    return send(res, 400, { error: 'bad_request', detail: 'A non-empty message is required.' });
   }
 
-  const message = body.message.slice(0, 2000);
-  const history = Array.isArray(body.history) ? body.history.slice(-20) : [];
-  const systemInstruction = typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
-    ? body.systemInstruction
-    : FALLBACK_SYSTEM_INSTRUCTION;
+  const message = body.message.trim().slice(0, 2000);
+  const history = sanitizeHistory(body.history);
+  const systemInstruction =
+    typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
+      ? body.systemInstruction.trim().slice(0, 2000)
+      : FALLBACK_SYSTEM_INSTRUCTION;
 
-  const contents = [
-    ...history
-      .filter(turn => turn && (turn.role === 'user' || turn.role === 'model') && Array.isArray(turn.parts))
-      .map(turn => ({ role: turn.role, parts: turn.parts })),
-    { role: 'user', parts: [{ text: message }] },
-  ];
+  const contents = [...history, { role: 'user', parts: [{ text: message }] }];
+
+  const ai = new GoogleGenAI({
+    apiKey: key,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
 
   let lastError = 'No Gemini model is currently available.';
-
-  // Free-tier latency is variable (1-9s observed), so allow one slow but
-  // successful call instead of aborting early; vercel.json sets maxDuration 30.
-  const deadline = Date.now() + 25000;
-
+  let lastStatus = 502;
+  const deadline = Date.now() + 26000;
 
   for (const model of MODEL_CANDIDATES) {
-    const remaining = deadline - Date.now();
-    if (remaining < 3000) break;
+    if (deadline - Date.now() < 2500) break;
 
-    // One attempt with reasoning disabled (fast), then one without it, because
-    // `-lite` models reject `thinkingConfig` outright.
-    for (const withThinking of [true, false]) {
-      if (!withThinking && !wantsThinkingConfig(model)) break;
-      try {
-        const upstream = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({ contents, systemInstruction: { parts: [{ text: systemInstruction }] }, generationConfig: generationConfig(model, withThinking) }),
-            signal: AbortSignal.timeout(Math.min(12000, deadline - Date.now())),
-          }
-        );
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction,
+          maxOutputTokens: 1024,
+        },
+      });
 
-        if (!upstream.ok) {
-          const detail = (await upstream.text()).slice(0, 300);
-          lastError = `Gemini ${upstream.status}: ${detail}`;
-          if (upstream.status === 429) {
-            // One shared account quota: trying other models just burns 20s.
-            return send(res, 429, { error: 'quota', detail });
-          }
-          // 400 usually means a rejected parameter (thinkingConfig); retry bare.
-          if (upstream.status === 400 && withThinking) continue;
-          break;
-        }
-
-        const data = await upstream.json();
-        const text = (data?.candidates?.[0]?.content?.parts || [])
-          .map(part => part.text || '')
-          .join('')
-          .trim();
-
-        if (text) return send(res, 200, { text, model });
-        lastError = 'Gemini returned an empty response.';
-        break;
-      } catch (error) {
-        lastError = error?.name === 'TimeoutError' ? 'Gemini request timed out.' : String(error?.message || error);
-        break;
+      const text = (response?.text || '').trim();
+      if (text) {
+        return send(res, 200, { text, model });
       }
+      lastError = 'Gemini returned an empty response.';
+    } catch (error) {
+      const status = extractStatus(error);
+      const detail = String(error?.message || error || 'Upstream error').slice(0, 400);
+      lastError = detail;
+      lastStatus = status;
+
+      if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(detail)) {
+        return send(res, 429, { error: 'quota', detail });
+      }
+      if (status === 401 || status === 403 || /API_KEY|permission|unauthorized/i.test(detail)) {
+        return send(res, status, { error: 'auth', detail });
+      }
+      // 404 / model unavailable / 503: try next candidate model.
     }
   }
 
-  // 429 already returned early, so this is a retired model / outage / timeout.
-  return send(res, 502, { error: 'upstream', detail: lastError });
+  const errorType =
+    lastStatus === 503 || /unavailable|overloaded|high demand/i.test(lastError)
+      ? 'unavailable'
+      : 'upstream';
+  return send(res, lastStatus >= 400 ? lastStatus : 502, {
+    error: errorType,
+    detail: lastError,
+  });
 }

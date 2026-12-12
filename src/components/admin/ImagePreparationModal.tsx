@@ -160,12 +160,12 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-white rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 max-h-[90dvh] overflow-y-auto space-y-4 sm:space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
               Interactive Signature & Stamp Asset Preparation Tool
             </h2>
             <p className="text-xs text-slate-500">
@@ -249,7 +249,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-800 block">
                       Signatory Name:
@@ -427,13 +427,13 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
 
           {/* Right Column: Live Dual-Canvas Preview */}
           <div className="md:col-span-7 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                 Live Result Inspection
               </span>
 
               {/* Background switcher */}
-              <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-[11px]">
+              <div className="flex flex-wrap items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-[11px]">
                 <button
                   type="button"
                   onClick={() => setPreviewBg('checkerboard')}
@@ -466,7 +466,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
 
             {/* Preview Box */}
             <div
-              className={`h-72 rounded-xl border border-slate-300 relative flex items-center justify-center p-6 overflow-hidden ${
+              className={`h-56 sm:h-72 rounded-xl border border-slate-300 relative flex items-center justify-center p-4 sm:p-6 overflow-hidden ${
                 previewBg === 'checkerboard'
                   ? 'bg-[linear-gradient(45deg,#f1f5f9_25%,transparent_25%),linear-gradient(-45deg,#f1f5f9_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#f1f5f9_75%),linear-gradient(-45deg,transparent_75%,#f1f5f9_75%)] bg-[size:16px_16px] bg-[position:0_0,0_8px,8px_-8px,-8px_0]'
                   : previewBg === 'white'
@@ -513,7 +513,7 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
         )}
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-slate-100">
           <button
             type="button"
             onClick={onClose}
@@ -525,9 +525,9 @@ export const ImagePreparationModal: React.FC<ImagePreparationModalProps> = ({
             type="button"
             onClick={handleSave}
             disabled={!processedDataUrl}
-            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-slate-300 rounded-lg transition-colors shadow-xs"
+            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 text-xs font-semibold text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:bg-slate-300 rounded-lg transition-colors shadow-xs"
           >
-            <ShieldCheck className="w-4 h-4" />
+            <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>Store Approved Transparent Asset</span>
           </button>
         </div>
