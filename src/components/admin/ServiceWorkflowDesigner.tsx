@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApplyEaseStore } from '../../lib/store';
 import { toast } from '../../lib/toast';
 import { isSigningTitle, sameText } from '../../lib/access';
+import { INITIAL_USERS } from '../../lib/constants';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   ApplicationType,
@@ -174,7 +175,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
     };
     saveWorkflowDefinition(selectedType.id, workflow);
     setDirty(false);
-    toast('success', 'Workflow published', `Version ${selectedType.workflowDefinition.version + 1} is live for new submissions.`);
+    toast('success', 'Workflow published', `Version ${selectedType.workflowDefinition.version + 1} is live for new and open applications.`);
   };
 
   const submitNewService = () => {
@@ -398,7 +399,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                     <h2 className="text-sm font-bold text-slate-900">{selectedType.title}</h2>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       Workflow version {selectedType.workflowDefinition.version} · {stages.length} stage
-                      {stages.length === 1 ? '' : 's'} · changes apply to new submissions only
+                      {stages.length === 1 ? '' : 's'} · updates new and open applications
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -442,7 +443,17 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                 {stages.map((stage, index) => {
                   const deptStaff = staff.filter(u => sameText(u.department, stage.assignedDepartment));
                   const otherStaff = staff.filter(u => !sameText(u.department, stage.assignedDepartment));
-                  const hasSigningOfficer = deptStaff.some(person => isSigningTitle(person.designation));
+                  const directOfficer = stage.assignedStaffId ? staff.find(u => u.id === stage.assignedStaffId) : undefined;
+                  const seededOfficer = !directOfficer && stage.assignedStaffId
+                    ? INITIAL_USERS.find(u => u.id === stage.assignedStaffId && u.role === 'staff')
+                    : undefined;
+                  const assignedOfficer = directOfficer ?? (seededOfficer
+                    ? staff.find(u => u.email.toLowerCase() === seededOfficer.email.toLowerCase() || sameText(u.name, seededOfficer.name))
+                    : undefined);
+                  const effectiveStaffId = assignedOfficer?.id ?? stage.assignedStaffId ?? '';
+                  const hasSigningOfficer =
+                    Boolean(assignedOfficer && assignedOfficer.active !== false) ||
+                    deptStaff.some(person => isSigningTitle(person.designation));
                   const signingStage = stage.requiresSignature || stage.requiresStamp;
                   return (
                     <div key={stage.id} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
@@ -524,7 +535,7 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                             <Users className="w-3 h-3" /> Assign faculty
                           </span>
                           <select
-                            value={stage.assignedStaffId || ''}
+                            value={effectiveStaffId}
                             onChange={e => updateStage(index, { assignedStaffId: e.target.value || undefined })}
                             className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           >
@@ -607,13 +618,14 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                       {signingStage && (
                         hasSigningOfficer ? (
                           <p className="mt-3 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                            Applied only by the head of {stage.assignedDepartment || 'this department'}.
-                            The administrator and other faculty cannot sign on that department's behalf.
+                            {assignedOfficer
+                              ? `Applied by ${assignedOfficer.name} (or the head of ${stage.assignedDepartment || 'this department'}).`
+                              : `Applied only by the head of ${stage.assignedDepartment || 'this department'}. The administrator and other faculty cannot sign on that department's behalf.`}
                           </p>
                         ) : (
                           <p className="mt-3 text-[10px] text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
                             No signing officer is registered in {stage.assignedDepartment || 'this department'} —
-                            this stage can never be completed. Add a Head of Department in <strong>Users</strong>,
+                            assign a faculty officer above, add a Head of Department in <strong>Users</strong>,
                             or turn off the signature/seal requirement here.
                           </p>
                         )

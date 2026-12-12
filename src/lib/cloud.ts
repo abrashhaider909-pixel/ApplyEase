@@ -445,59 +445,74 @@ export async function seedIfEmpty(): Promise<boolean> {
 
 async function upsertMany(table: string, rows: Row[]): Promise<boolean> {
   if (rows.length === 0) return true;
-  const { error } = await db().from(table).upsert(rows, { onConflict: 'id' });
-  if (error) {
-    reportError(`Failed to sync ${table}`, error);
+  try {
+    const { error } = await db().from(table).upsert(rows, { onConflict: 'id' });
+    if (error) {
+      reportError(`Failed to sync ${table}`, error);
+      return false;
+    }
+    onCloudSuccess?.();
+    return true;
+  } catch (err: any) {
+    reportError(`Failed to sync ${table}`, { message: err?.message || 'Network error' });
     return false;
   }
-  onCloudSuccess?.();
-  return true;
 }
 
 async function upsertProfilesSafe(users: UserProfile[]): Promise<boolean> {
   if (users.length === 0) return true;
-  const rows = users.map(mapProfile.toRow);
-  const { error } = await db().from('profiles').upsert(rows, { onConflict: 'id' });
-  if (!error) {
-    onCloudSuccess?.();
-    return true;
-  }
+  try {
+    const rows = users.map(mapProfile.toRow);
+    const { error } = await db().from('profiles').upsert(rows, { onConflict: 'id' });
+    if (!error) {
+      onCloudSuccess?.();
+      return true;
+    }
 
-  // Handle unique email collision when local & cloud rows share an email under different IDs
-  const isEmailConflict = error.code === '23505' || /profiles_email_key|duplicate key/i.test(error.message || '');
-  if (!isEmailConflict) {
-    reportError('Failed to sync profiles', error);
-    return false;
-  }
+    // Handle unique email collision when local & cloud rows share an email under different IDs
+    const isEmailConflict = error.code === '23505' || /profiles_email_key|duplicate key/i.test(error.message || '');
+    if (!isEmailConflict) {
+      reportError('Failed to sync profiles', error);
+      return false;
+    }
 
-  let allOk = true;
-  for (const row of rows) {
-    const single = await db().from('profiles').upsert([row], { onConflict: 'id' });
-    if (!single.error) continue;
-    if (single.error.code === '23505' || /profiles_email_key|duplicate key/i.test(single.error.message || '')) {
-      const { id: _ignoreId, ...fieldsWithoutId } = row;
-      const byEmail = await db().from('profiles').update(fieldsWithoutId).ilike('email', row.email);
-      if (byEmail.error) {
-        reportError('Failed to sync profiles', byEmail.error);
+    let allOk = true;
+    for (const row of rows) {
+      const single = await db().from('profiles').upsert([row], { onConflict: 'id' });
+      if (!single.error) continue;
+      if (single.error.code === '23505' || /profiles_email_key|duplicate key/i.test(single.error.message || '')) {
+        const { id: _ignoreId, ...fieldsWithoutId } = row;
+        const byEmail = await db().from('profiles').update(fieldsWithoutId).ilike('email', row.email);
+        if (byEmail.error) {
+          reportError('Failed to sync profiles', byEmail.error);
+          allOk = false;
+        }
+      } else {
+        reportError('Failed to sync profiles', single.error);
         allOk = false;
       }
-    } else {
-      reportError('Failed to sync profiles', single.error);
-      allOk = false;
     }
+    if (allOk) onCloudSuccess?.();
+    return allOk;
+  } catch (err: any) {
+    reportError('Failed to sync profiles', { message: err?.message || 'Network error' });
+    return false;
   }
-  if (allOk) onCloudSuccess?.();
-  return allOk;
 }
 
 async function deleteRow(table: string, id: string): Promise<boolean> {
-  const { error } = await db().from(table).delete().eq('id', id);
-  if (error) {
-    reportError(`Failed to delete from ${table}`, error);
+  try {
+    const { error } = await db().from(table).delete().eq('id', id);
+    if (error) {
+      reportError(`Failed to delete from ${table}`, error);
+      return false;
+    }
+    onCloudSuccess?.();
+    return true;
+  } catch (err: any) {
+    reportError(`Failed to delete from ${table}`, { message: err?.message || 'Network error' });
     return false;
   }
-  onCloudSuccess?.();
-  return true;
 }
 
 export async function pushAll(data: CloudData): Promise<boolean> {

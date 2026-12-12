@@ -1810,6 +1810,120 @@ export const INITIAL_APPLICATIONS: Application[] = [
     submissionDate: '2026-10-18T08:30:00Z',
     estimatedCompletionDate: '2026-10-21T17:00:00Z',
     targetDeadline: '2026-10-19T08:30:00Z'
+  },
+
+  // 4. Pending Leave Application: Currently under review by Faculty Advisor (Dr. Robert Vance)
+  {
+    id: 'app-004',
+    referenceNumber: 'APP-2026-LV-0218',
+    applicationTypeId: 'app-type-leave',
+    applicationTypeTitle: 'Leave Application',
+    templateVersion: 1,
+    studentId: 'student-1',
+    studentSnapshot: {
+      name: 'Sarah Jenkins',
+      registrationNumber: '2024-CS-104',
+      email: 'sarah.jenkins@university.edu',
+      department: 'Computer Science & Engineering',
+      phone: '+1 (555) 234-8901'
+    },
+    status: 'under_verification',
+    currentStageId: 'stage-faculty-review',
+    currentStageIndex: 0,
+    formData: {
+      student_name: 'Sarah Jenkins',
+      reg_no: '2024-CS-104',
+      leave_type: 'Academic Conference / Hackathon',
+      start_date: '2026-12-18',
+      end_date: '2026-12-21',
+      destination: 'National Robotics & AI Symposium, Boston, MA',
+      reason: 'Selected to present undergraduate research paper at the Inter-University Computing Symposium. Lab team will cover sprint deliverables.',
+      is_hostel_resident: 'Yes',
+      parent_phone: '+1 (555) 998-1122'
+    },
+    uploadedDocuments: [
+      {
+        id: 'doc-upload-symposium',
+        requirementId: 'doc-medical-proof',
+        requirementName: 'Medical Certificate or Invitation Letter',
+        fileName: 'Symposium_Acceptance_Letter.pdf',
+        fileDataUrl: 'data:application/pdf;base64,JVBERi0xLjMKJbrfrOAKMyAwIG9iago8PC9UeXBlIC9QYWdlCi9QYXJlbnQgMSAwIFIKL1Jlc291cmNlcyAyIDAgUgovTWVkaWFCb3ggWzAgMCA1OTUuMjc5OTk5OTk5OTk5OTcyNyA4NDEuODg5OTk5OTk5OTk5OTg2NF0KL0NvbnRlbnRzIDQgMCBSCj4+CmVuZG9iago0IDAgb2JqCjw8Ci9MZW5ndGggOTIyCj4+CnN0cmVhbQowLjU2NzAwMDAwMDAwMDAwMDEgdwowIEcKQlQKL0YyIDE2IFRmCjE4LjM5OTk5OTk5OTk5OTk5ODYgVEwKMCBnCjU2LjY5MjkxMzM4NTgyNjc3NzUgNzYyLjUxOTkyMTI1OTg0MjQ3NjUgVGQKKEFQRVggU1RBVEUgVU5JVkVSU0lUWSkgVGoKRVQKQlQKL0YxIDExIFRmCjEyLjY0OTk5OTk5OTk5OTk5ODYgVEwKMCBnCjU2LjY5MjkxMzM4NTgyNjc3NzUgNzM0LjE3MzQ2NDU2NjkyOTE2OTUgVGQKKFN1cHBvcnRpbmcgZG9jdW1lbnQglyBzYW1wbGUgcmVjb3JkKSBUagpFVAowLjcxIEcKNTYuNjkyOTEzMzg1ODI2Nzc3NSA3MTcuMTY1NTkwNTUxMTgxMDI2MSBtCjUzOC41ODI2NzcxNjUzNTQ0MjU2IDcxNy4xNjU1OTA1NTExODEwMjYxIGwKUwpCVAovRjEgOSBUZgoxMC4zNDk5OTk5OTk5OTk5OTk2IFRMCjAgZwo1Ni42OTI5MTMzODU4MjY3Nzc1IDY4My4xNDk4NDI1MTk2ODUwODAzIFRkCihUaGlzIGRvY3VtZW50IGlzIHBhcnQgb2YgdGhlIGRlbW9uc3RyYXRpb24gZGF0YXNldC4pIFRqCkVUCkJUCi9GMSA5IFRmCjEwLjM0OTk5OTk5OTk5OTk5OTYgVEwKMCBnCjU2LjY5MjkxMzM4NTgyNjc3NzUgNjYwLjQ3MjY3NzE2NTM1NDI5ODMgVGQKKFN0dWRlbnQ6IFNhcmFoIEplbmtpbnMgICAgUmVnaXN0cmF0aW9uOiAyMDI0LUNTLTEwNCkgVGoKRVQKQlQKL0YxIDkgVGYKMTAuMzQ5OTk5OTk5OTk5OTk5NiBUTAowIGcKNTYuNjkyOTEzMzg1ODI2Nzc3NSA2MzcuNzk1NTExODExMDIzNTE2MiBUZAooVXBsb2FkZWQgd2l0aCBhbiBhcHBsaWNhdGlvbiBwcm9jZXNzZWQgYnkgdGhlIHJlY29yZHMgb2ZmaWNlLikgVGoKRVQKQlQKL0YxIDggVGYKOS4xOTk5OTk5OTk5OTk5OTkzIFRMCjAgZwo1Ni42OTI5MTMzODU4MjY3Nzc1IDM0LjAxNTk4NDI1MTk2ODQ2MTYgVGQKKFJlZjogc2FtcGxlLXN1cHBvcnRpbmctZG9jdW1lbnQpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKMSAwIG9iago8PC9UeXBlIC9QYWdlcwovS2lkcyBbMyAwIFIgXQovQ291bnQgMQo+PgplbmRvYmoKNSAwIG9iago8PAovVHlwZSAvRm9udAovQmFzZUZvbnQgL0hlbHZldGljYQovU3VidHlwZSAvVHlwZTEKL0VuY29kaW5nIC9XaW5BbnNpRW5jb2RpbmcKL0ZpcnN0Q2hhciAzMgovTGFzdENoYXIgMjU1Cj4+CmVuZG9iago2IDAgb2JqCjw8Ci9UeXBlIC9Gb250Ci9CYXNlRm9udCAvSGVsdmV0aWNhLUJvbGQKL1N1YnR5cGUgL1R5cGUxCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9GaXJzdENoYXIgMzIKL0xhc3RDaGFyIDI1NQo+PgplbmRvYmoKNyAwIG9iago8PAovVHlwZSAvRm9udAovQmFzZUZvbnQgL0hlbHZldGljYS1PYmxpcXVlCi9TdWJ0eXBlIC9UeXBlMQovRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZwovRmlyc3RDaGFyIDMyCi9MYXN0Q2hhciAyNTUKPj4KZW5kb2JqCjggMCBvYmoKPDwKL1R5cGUgL0ZvbnQKL0Jhc2VGb250IC9IZWx2ZXRpY2EtQm9sZE9ibGlxdWUKL1N1YnR5cGUgL1R5cGUxCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9GaXJzdENoYXIgMzIKL0xhc3RDaGFyIDI1NQo+PgplbmRvYmoKOSAwIG9iago8PAovVHlwZSAvRm9udAovQmFzZUZvbnQgL0NvdXJpZXIKL1N1YnR5cGUgL1R5cGUxCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9GaXJzdENoYXIgMzIKL0xhc3RDaGFyIDI1NQo+PgplbmRvYmoKMTAgMCBvYmoKPDwKL1R5cGUgL0ZvbnQKL0Jhc2VGb250IC9Db3VyaWVyLUJvbGQKL1N1YnR5cGUgL1R5cGUxCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9GaXJzdENoYXIgMzIKL0xhc3RDaGFyIDI1NQo+PgplbmRvYmoKMTEgMCBvYmoKPDwKL1R5cGUgL0ZvbnQKL0Jhc2VGb250IC9Db3VyaWVyLU9ibGlxdWUKL1N1YnR5cGUgL1R5cGUxCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9GaXJzdENoYXIgMzIKL0xhc3RDaGFyIDI1NQo+PgplbmRvYmoKMTIgMCBvYmoKPDwKL1R5cGUgL0ZvbnQKL0Jhc2VGb250IC9Db3VyaWVyLUJvbGRPYmxpcXVlCi9TdWJ0eXBlIC9UeXBlMQovRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZwovRmlyc3RDaGFyIDMyCi9MYXN0Q2hhciAyNTUKPj4KZW5kb2JqCjEzIDAgb2JqCjw8Ci9UeXBlIC9Gb250Ci9CYXNlRm9udCAvVGltZXMtUm9tYW4KL1N1YnR5cGUgL1R5cGUxCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9GaXJzdENoYXIgMzIKL0xhc3RDaGFyIDI1NQo+PgplbmRvYmoKMTQgMCBvYmoKPDwKL1R5cGUgL0ZvbnQKL0Jhc2VGb250IC9UaW1lcy1Cb2xkCi9TdWJ0eXBlIC9UeXBlMQovRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZwovRmlyc3RDaGFyIDMyCi9MYXN0Q2hhciAyNTUKPj4KZW5kb2JqCjE1IDAgb2JqCjw8Ci9UeXBlIC9Gb250Ci9CYXNlRm9udCAvVGltZXMtSXRhbGljCi9TdWJ0eXBlIC9UeXBlMQovRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZwovRmlyc3RDaGFyIDMyCi9MYXN0Q2hhciAyNTUKPj4KZW5kb2JqCjE2IDAgb2JqCjw8Ci9UeXBlIC9Gb250Ci9CYXNlRm9udCAvVGltZXMtQm9sZEl0YWxpYwovU3VidHlwZSAvVHlwZTEKL0VuY29kaW5nIC9XaW5BbnNpRW5jb2RpbmcKL0ZpcnN0Q2hhciAzMgovTGFzdENoYXIgMjU1Cj4+CmVuZG9iagoxNyAwIG9iago8PAovVHlwZSAvRm9udAovQmFzZUZvbnQgL1phcGZEaW5nYmF0cwovU3VidHlwZSAvVHlwZTEKL0ZpcnN0Q2hhciAzMgovTGFzdENoYXIgMjU1Cj4+CmVuZG9iagoxOCAwIG9iago8PAovVHlwZSAvRm9udAovQmFzZUZvbnQgL1N5bWJvbAovU3VidHlwZSAvVHlwZTEKL0ZpcnN0Q2hhciAzMgovTGFzdENoYXIgMjU1Cj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9Qcm9jU2V0IFsvUERGIC9UZXh0IC9JbWFnZUIgL0ltYWdlQyAvSW1hZ2VJXQovRm9udCA8PAovRjEgNSAwIFIKL0YyIDYgMCBSCi9GMyA3IDAgUgovRjQgOCAwIFIKL0Y1IDkgMCBSCi9GNiAxMCAwIFIKL0Y3IDExIDAgUgovRjggMTIgMCBSCi9GOSAxMyAwIFIKL0YxMCAxNCAwIFIKL0YxMSAxNSAwIFIKL0YxMiAxNiAwIFIKL0YxMyAxNyAwIFIKL0YxNCAxOCAwIFIKPj4KL1hPYmplY3QgPDwKPj4KPj4KZW5kb2JqCjE5IDAgb2JqCjw8Ci9Qcm9kdWNlciAoanNQREYgNC4yLjEpCi9DcmVhdGlvbkRhdGUgKEQ6MjAyNjEwMjUxNDEzMjcrMDUnMDAnKQo+PgplbmRvYmoKMjAgMCBvYmoKPDwKL1R5cGUgL0NhdGFsb2cKL1BhZ2VzIDEgMCBSCi9PcGVuQWN0aW9uIFszIDAgUiAvRml0SCBudWxsXQovUGFnZUxheW91dCAvT25lQ29sdW1uCj4+CmVuZG9iagp4cmVmCjAgMjEKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAxMTI1IDAwMDAwIG4gCjAwMDAwMDI5NDIgMDAwMDAgbiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAwMDAwMTUyIDAwMDAwIG4gCjAwMDAwMDExODIgMDAwMDAgbiAKMDAwMDAwMTMwNyAwMDAwMCBuIAowMDAwMDAxNDM3IDAwMDAwIG4gCjAwMDAwMDE1NzAgMDAwMDAgbiAKMDAwMDAwMTcwNyAwMDAwMCBuIAowMDAwMDAxODMwIDAwMDAwIG4gCjAwMDAwMDE5NTkgMDAwMDAgbiAKMDAwMDAwMjA5MSAwMDAwMCBuIAowMDAwMDAyMjI3IDAwMDAwIG4gCjAwMDAwMDIzNTUgMDAwMDAgbiAKMDAwMDAwMjQ4MiAwMDAwMCBuIAowMDAwMDAyNjExIDAwMDAwIG4gCjAwMDAwMDI3NDQgMDAwMDAgbiAKMDAwMDAwMjg0NiAwMDAwMCBuIAowMDAwMDAzMTkwIDAwMDAwIG4gCjAwMDAwMDMyNzYgMDAwMDAgbiAKdHJhaWxlcgo8PAovU2l6ZSAyMQovUm9vdCAyMCAwIFIKL0luZm8gMTkgMCBSCi9JRCBbIDw2MUM4Mjg1REREQjA2Q0NGNEI4NEU4QThENzVDMjU2Rj4gPDYxQzgyODVERERCMDZDQ0Y0Qjg0RThBOEQ3NUMyNTZGPiBdCj4+CnN0YXJ0eHJlZgozMzgwCiUlRU9G',
+        fileSize: 295000,
+        fileType: 'application/pdf',
+        uploadedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+        status: 'pending'
+      }
+    ],
+    stageInstances: [
+      {
+        stageId: 'stage-faculty-review',
+        name: 'Faculty Advisor Verification',
+        assignedDepartment: 'Computer Science & Engineering',
+        assignedRole: 'Faculty Advisor',
+        assignedStaffId: 'staff-faculty',
+        assignedStaffName: 'Dr. Robert Vance',
+        status: 'in_progress',
+        startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+        deadline: new Date(Date.now() + 22 * 60 * 60 * 1000).toISOString(),
+        warningCount: 0,
+        slaHours: 24,
+        requiresSignature: false,
+        requiresStamp: false
+      },
+      {
+        stageId: 'stage-hod-approval',
+        name: 'HOD Clearance & Signature',
+        assignedDepartment: 'Computer Science & Engineering',
+        assignedRole: 'Head of Department',
+        assignedStaffId: 'staff-hod',
+        assignedStaffName: 'Prof. Eleanor Wright',
+        status: 'pending',
+        warningCount: 0,
+        slaHours: 24,
+        requiresSignature: true,
+        requiresStamp: true
+      },
+      {
+        stageId: 'stage-warden-endorse',
+        name: 'Hostel Warden Sanction & Out-Pass',
+        assignedDepartment: 'Student Affairs & Hostels',
+        assignedRole: 'Chief Hostel Warden',
+        assignedStaffId: 'staff-warden',
+        assignedStaffName: 'Col. Arvind Sharma',
+        status: 'pending',
+        warningCount: 0,
+        slaHours: 16,
+        requiresSignature: true,
+        requiresStamp: true
+      }
+    ],
+    timeline: [
+      {
+        id: 'tl-lv2-1',
+        timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+        stageName: 'Student Submission',
+        title: 'Application Formally Submitted',
+        description: 'Application submitted by Sarah Jenkins. Unique Reference Number APP-2026-LV-0218 assigned.',
+        actorName: 'Sarah Jenkins',
+        actorRole: 'student',
+        type: 'submission'
+      },
+      {
+        id: 'tl-lv2-2',
+        timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+        stageName: 'Faculty Advisor Verification',
+        title: 'Assigned to Faculty Advisor Verification',
+        description: 'Initial review assigned to Dr. Robert Vance (Computer Science & Engineering).',
+        actorName: 'Workflow Engine',
+        actorRole: 'system',
+        type: 'verification'
+      }
+    ],
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    submissionDate: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    estimatedCompletionDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+    targetDeadline: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
   }
 ];
 
@@ -1886,5 +2000,15 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     read: false,
     createdAt: '2026-10-20T14:00:00Z',
     applicationRef: 'APP-2026-MS-0511'
+  },
+  {
+    id: 'notif-4',
+    userId: 'staff-faculty',
+    title: 'New Task Assignment: APP-2026-LV-0218',
+    message: 'Sarah Jenkins submitted a Leave Application requiring Faculty Advisor verification.',
+    type: 'info',
+    read: false,
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    applicationRef: 'APP-2026-LV-0218'
   }
 ];

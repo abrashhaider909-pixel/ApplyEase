@@ -197,6 +197,29 @@ let state = {
   isHydrating: false
 };
 
+// Backfill live user IDs/names on open application stages in case local storage
+// contains records saved before staff ID reconciliation or without assignedStaffName.
+state.applications = state.applications.map((app) => {
+  if (['completed', 'rejected', 'cancelled', 'draft'].includes(app.status)) return app;
+  let changed = false;
+  const nextStages = app.stageInstances.map((stg) => {
+    if (stg.status === 'completed' || stg.status === 'rejected') return stg;
+    if (!stg.assignedStaffId && !stg.assignedStaffName) return stg;
+    const byId = stg.assignedStaffId ? state.users.find(u => u.id === stg.assignedStaffId && u.role !== 'student') : undefined;
+    const seeded = stg.assignedStaffId ? INITIAL_USERS.find(u => u.id === stg.assignedStaffId && u.role !== 'student') : undefined;
+    const bySeed = seeded
+      ? state.users.find(u => u.role !== 'student' && (u.email.toLowerCase() === seeded.email.toLowerCase() || sameText(u.name, seeded.name)))
+      : undefined;
+    const byName = stg.assignedStaffName ? state.users.find(u => u.role !== 'student' && sameText(u.name, stg.assignedStaffName)) : undefined;
+    const resolved = byId ?? bySeed ?? byName;
+    if (!resolved) return stg;
+    if (stg.assignedStaffId === resolved.id && stg.assignedStaffName === resolved.name) return stg;
+    changed = true;
+    return { ...stg, assignedStaffId: resolved.id, assignedStaffName: resolved.name };
+  });
+  return changed ? { ...app, stageInstances: nextStages } : app;
+});
+
 // Keep open browser tabs in sync immediately when another tab modifies localStorage
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
@@ -471,7 +494,21 @@ function applyCloudData(data: CloudData) {
   });
   state.users = mergeWithPendingOps('profiles', mergedUsers, state.users);
   state.applicationTypes = mergeWithPendingOps('application_types', data.applicationTypes, state.applicationTypes);
-  state.applications = mergeWithPendingOps('applications', data.applications, state.applications, true);
+  const mergedAppsRaw = mergeWithPendingOps('applications', data.applications, state.applications, true);
+  state.applications = mergedAppsRaw.map((app) => {
+    if (['completed', 'rejected', 'cancelled', 'draft'].includes(app.status)) return app;
+    let changed = false;
+    const nextStages = app.stageInstances.map((stg) => {
+      if (stg.status === 'completed' || stg.status === 'rejected') return stg;
+      if (!stg.assignedStaffId && !stg.assignedStaffName) return stg;
+      const resolved = resolveStaffMember(stg.assignedStaffId, stg.assignedStaffName);
+      if (!resolved) return stg;
+      if (stg.assignedStaffId === resolved.id && stg.assignedStaffName === resolved.name) return stg;
+      changed = true;
+      return { ...stg, assignedStaffId: resolved.id, assignedStaffName: resolved.name };
+    });
+    return changed ? { ...app, stageInstances: nextStages } : app;
+  });
   state.signatures = mergeWithPendingOps('signature_assets', data.signatures, state.signatures, true);
   state.stamps = mergeWithPendingOps('stamp_assets', data.stamps, state.stamps, true);
   state.auditLogs = mergeWithPendingOps('audit_logs', data.auditLogs, state.auditLogs, true);
@@ -614,12 +651,14 @@ async function ensureCloudSync(): Promise<boolean> {
 }
 
 /** Write-through helper: push a single application to the cloud. */
-function syncApplication(appId: string) {
+async function syncApplication(appId: string): Promise<void> {
   if (!cloudWritable()) return;
   const app = state.applications.find(a => a.id === appId);
   if (app) {
     markSelfPush();
-    trackCloudWrite('applications', [app.id], cloud.pushApplication(app));
+    recordPendingOps('applications', [app.id], 'upsert');
+    const ok = await cloud.pushApplication(app);
+    if (ok) clearPendingOps('applications', [app.id]);
   }
 }
 
@@ -1177,7 +1216,7 @@ export const ApplyEaseStore = {
 
     state.applications = [newApp, ...state.applications];
     safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
-    syncApplication(newApp.id);
+    await syncApplication(newApp.id);
 
     // Audit log
     this.addAuditLog(
@@ -1396,7 +1435,7 @@ export const ApplyEaseStore = {
 
         state.applications = state.applications.map(a => a.id === app.id ? updatedApp : a);
         safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
-        syncApplication(app.id);
+        await syncApplication(app.id);
 
         this.addAuditLog(
           'STAGE_APPROVED',
@@ -1512,7 +1551,7 @@ export const ApplyEaseStore = {
 
         state.applications = state.applications.map(a => a.id === app.id ? completedApp : a);
         safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
-        syncApplication(app.id);
+        await syncApplication(app.id);
 
         this.addAuditLog(
           'DOCUMENT_ISSUANCE',
@@ -1559,7 +1598,7 @@ export const ApplyEaseStore = {
 
       state.applications = state.applications.map(a => a.id === app.id ? pausedApp : a);
       safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
-      syncApplication(app.id);
+      await syncApplication(app.id);
 
       this.addAuditLog(
         'CORRECTION_REQUESTED',
@@ -1607,7 +1646,7 @@ export const ApplyEaseStore = {
 
       state.applications = state.applications.map(a => a.id === app.id ? rejectedApp : a);
       safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
-      syncApplication(app.id);
+      await syncApplication(app.id);
 
       this.addAuditLog(
         'APPLICATION_REJECTED',
@@ -1767,10 +1806,11 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
     syncApplicationType(typeId);
 
-    // Propagate updated stage routing / assignees to uncompleted stages of open
+    // Propagate updated stage routing / assignees / order to uncompleted stages of open
     // applications of this type so newly assigned officers (e.g. a Faculty Advisor or Warden)
     // immediately receive pending/in-progress stages without altering completed history.
-    const stageById = new Map(workflow.stages.map(s => [s.id, s]));
+    const now = new Date();
+    const nowIso = now.toISOString();
     const updatedOpenApps: Application[] = [];
     const newlyNotified: Array<{ userId: string; appRef: string; title: string; stageName: string }> = [];
 
@@ -1778,78 +1818,57 @@ export const ApplyEaseStore = {
       if (app.applicationTypeId !== typeId) return app;
       if (['completed', 'rejected', 'cancelled', 'draft'].includes(app.status)) return app;
 
-      let changed = false;
-      const mappedStages = app.stageInstances.map((inst, idx) => {
-        if (inst.status === 'completed' || inst.status === 'rejected') return inst;
-        const wfStage = stageById.get(inst.stageId) || workflow.stages[idx];
-        if (!wfStage) return inst;
+      const lockedStages = app.stageInstances.filter(
+        inst => inst.status === 'completed' || inst.status === 'rejected'
+      );
+      const lockedIds = new Set(lockedStages.map(inst => inst.stageId));
+      const existingOpenById = new Map(
+        app.stageInstances
+          .filter(inst => inst.status !== 'completed' && inst.status !== 'rejected')
+          .map(inst => [inst.stageId, inst])
+      );
+      const prevActiveStage = app.stageInstances[app.currentStageIndex];
 
-        const resolvedStaff = resolveStaffMember(wfStage.assignedStaffId);
+      const openWfStages = workflow.stages.filter(wfStage => !lockedIds.has(wfStage.id));
+      if (openWfStages.length === 0) return app;
+
+      const rebuiltOpenStages = openWfStages.map((wfStage, openIdx) => {
+        const prevInst = existingOpenById.get(wfStage.id);
+        const resolvedStaff = resolveStaffMember(wfStage.assignedStaffId, prevInst?.assignedStaffName);
         const nextStaffId = resolvedStaff?.id ?? wfStage.assignedStaffId;
         const nextStaffName = resolvedStaff?.name;
-        const stageChanged =
-          inst.stageId !== wfStage.id ||
-          inst.assignedStaffId !== nextStaffId ||
-          inst.assignedStaffName !== nextStaffName ||
-          inst.assignedDepartment !== wfStage.assignedDepartment ||
-          inst.assignedRole !== wfStage.assignedRole ||
-          inst.requiresSignature !== wfStage.requiresSignature ||
-          inst.requiresStamp !== wfStage.requiresStamp ||
-          inst.slaHours !== wfStage.slaHours ||
-          inst.name !== wfStage.name;
-
-        if (!stageChanged) return inst;
-        changed = true;
-
-        if (idx === app.currentStageIndex && nextStaffId && nextStaffId !== inst.assignedStaffId) {
-          newlyNotified.push({
-            userId: nextStaffId,
-            appRef: app.referenceNumber,
-            title: app.applicationTypeTitle,
-            stageName: wfStage.name
-          });
-        }
+        const isCurrentActive = openIdx === 0;
 
         return {
-          ...inst,
           stageId: wfStage.id,
           name: wfStage.name,
           assignedDepartment: wfStage.assignedDepartment,
           assignedRole: wfStage.assignedRole,
           assignedStaffId: nextStaffId,
           assignedStaffName: nextStaffName,
+          status: isCurrentActive
+            ? (prevInst?.status === 'escalated' ? ('escalated' as const) : ('in_progress' as const))
+            : ('pending' as const),
+          startedAt: isCurrentActive ? (prevInst?.startedAt ?? nowIso) : undefined,
+          deadline: isCurrentActive
+            ? (prevInst?.deadline ?? addBusinessHours(now, wfStage.slaHours).toISOString())
+            : undefined,
+          warningCount: isCurrentActive ? (prevInst?.warningCount ?? 0) : 0,
+          decisionNotes: prevInst?.decisionNotes,
+          actionTakenBy: prevInst?.actionTakenBy,
+          signatureApplied: prevInst?.signatureApplied,
+          signatureAssetUrl: prevInst?.signatureAssetUrl,
+          stampApplied: prevInst?.stampApplied,
+          stampAssetUrl: prevInst?.stampAssetUrl,
           slaHours: wfStage.slaHours,
           requiresSignature: wfStage.requiresSignature,
           requiresStamp: wfStage.requiresStamp
         };
       });
 
-      const representedIds = new Set(mappedStages.map(s => s.stageId));
-      const appendedStages = workflow.stages
-        .slice(mappedStages.length)
-        .filter(wfStage => !representedIds.has(wfStage.id))
-        .map(wfStage => {
-          const resolvedStaff = resolveStaffMember(wfStage.assignedStaffId);
-          return {
-            stageId: wfStage.id,
-            name: wfStage.name,
-            assignedDepartment: wfStage.assignedDepartment,
-            assignedRole: wfStage.assignedRole,
-            assignedStaffId: resolvedStaff?.id ?? wfStage.assignedStaffId,
-            assignedStaffName: resolvedStaff?.name,
-            status: 'pending' as const,
-            warningCount: 0,
-            slaHours: wfStage.slaHours,
-            requiresSignature: wfStage.requiresSignature,
-            requiresStamp: wfStage.requiresStamp
-          };
-        });
-
-      if (appendedStages.length > 0) changed = true;
-      if (!changed) return app;
-
-      const nextStageInstances = [...mappedStages, ...appendedStages];
-      const activeStage = nextStageInstances[app.currentStageIndex];
+      const nextStageInstances = [...lockedStages, ...rebuiltOpenStages];
+      const nextCurrentStageIndex = lockedStages.length;
+      const activeStage = nextStageInstances[nextCurrentStageIndex];
       const nextStatus =
         app.status === 'awaiting_student_action' || app.status === 'awaiting_payment' || app.status === 'overdue'
           ? app.status
@@ -1859,12 +1878,34 @@ export const ApplyEaseStore = {
               ? 'under_verification'
               : 'pending_approval';
 
+      const changed =
+        nextCurrentStageIndex !== app.currentStageIndex ||
+        app.currentStageId !== activeStage?.stageId ||
+        app.status !== nextStatus ||
+        JSON.stringify(nextStageInstances) !== JSON.stringify(app.stageInstances);
+
+      if (!changed) return app;
+
+      if (
+        activeStage?.assignedStaffId &&
+        (activeStage.assignedStaffId !== prevActiveStage?.assignedStaffId ||
+          activeStage.stageId !== prevActiveStage?.stageId)
+      ) {
+        newlyNotified.push({
+          userId: activeStage.assignedStaffId,
+          appRef: app.referenceNumber,
+          title: app.applicationTypeTitle,
+          stageName: activeStage.name
+        });
+      }
+
       const updatedApp: Application = {
         ...app,
         status: nextStatus,
         currentStageId: activeStage?.stageId ?? app.currentStageId,
+        currentStageIndex: nextCurrentStageIndex,
         stageInstances: nextStageInstances,
-        updatedAt: new Date().toISOString()
+        updatedAt: nowIso
       };
       updatedOpenApps.push(updatedApp);
       return updatedApp;
