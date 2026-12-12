@@ -48,20 +48,26 @@ export function listSignatoryOptions(
   stamps: StampAsset[]
 ): SignatoryOption[] {
   return users
-    .filter(user => user.role === 'staff' && user.active && isSigningOfficer(user))
-    .map(user => ({
-      staffId: user.id,
-      name: user.name,
-      roleTitle: user.designation || 'Signing Officer',
-      department: user.department,
-      hasSignature: signatures.some(
+    .filter(user => user.role === 'staff' && user.active)
+    .map(user => {
+      const hasSignature = signatures.some(
         asset =>
           asset.active &&
           sameText(asset.department, user.department) &&
           sameText(asset.ownerName, user.name)
-      ),
-      hasStamp: stamps.some(stamp => stamp.active && sameText(stamp.department, user.department))
-    }))
+      );
+      return {
+        staffId: user.id,
+        name: user.name,
+        roleTitle: user.designation || 'Signing Officer',
+        department: user.department,
+        hasSignature,
+        hasStamp: stamps.some(stamp => stamp.active && sameText(stamp.department, user.department)),
+        eligible: isSigningOfficer(user) || hasSignature
+      };
+    })
+    .filter(option => option.eligible)
+    .map(({ eligible: _eligible, ...option }) => option)
     .sort((a, b) => Number(b.hasSignature) - Number(a.hasSignature) || a.name.localeCompare(b.name));
 }
 

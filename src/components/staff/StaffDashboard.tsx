@@ -37,9 +37,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       // Keep an officer's own decision history visible after the application
       // closes. Other closed records remain limited to roles allowed to review them.
       const handledByCurrentUser = app.stageInstances.some(
-        stage => stage.actionTakenBy === currentUser.name
+        stage => sameText(stage.actionTakenBy, currentUser.name)
       ) || app.timeline.some(event =>
-        event.actorName === currentUser.name &&
+        sameText(event.actorName, currentUser.name) &&
         ['approval', 'signature', 'rejection', 'correction_request'].includes(event.type)
       );
       if (handledByCurrentUser) return true;
@@ -58,7 +58,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     if (!currentStage) return false;
 
     // Check if specifically assigned to user or their role/department
-    const isDirectUser = currentStage.assignedStaffId === currentUser.id;
+    const isDirectUser =
+      currentStage.assignedStaffId === currentUser.id ||
+      (currentUser.role === 'staff' &&
+        Boolean(currentStage.assignedStaffName) &&
+        sameText(currentStage.assignedStaffName, currentUser.name));
     const isDeptMatch = sameText(currentStage.assignedDepartment, currentUser.department);
     const isAdmin = currentUser.role === 'admin';
 

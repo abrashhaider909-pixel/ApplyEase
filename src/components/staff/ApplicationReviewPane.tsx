@@ -66,8 +66,8 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
   const stageDepartment = currentStage?.assignedDepartment || '';
   const canSeal = canSignStage(currentUser, currentStage);
   const canAct = canWorkStage(currentUser, application);
-  const mySignatures = availableSignatures(currentUser, signatures);
-  const myStamps = availableStamps(currentUser, stamps);
+  const mySignatures = availableSignatures(currentUser, signatures, currentStage);
+  const myStamps = availableStamps(currentUser, stamps, currentStage);
   const recordLocked =
     (application.status === 'completed' ||
       application.status === 'rejected' ||
@@ -706,7 +706,10 @@ export const ApplicationReviewPane: React.FC<ApplicationReviewPaneProps> = ({
               </label>
               {mySignatures.length === 0 && (() => {
                 const deptSigs = signatures.filter(
-                  (s) => s.active && sameText(s.department, currentUser.department)
+                  (s) =>
+                    s.active &&
+                    (sameText(s.department, currentUser.department) ||
+                      (Boolean(stageDepartment) && sameText(s.department, stageDepartment)))
                 );
                 return (
                   <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 space-y-1">

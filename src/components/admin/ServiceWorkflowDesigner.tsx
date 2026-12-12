@@ -497,7 +497,15 @@ export const ServiceWorkflowDesigner: React.FC<ServiceWorkflowDesignerProps> = (
                           <input
                             list="applyease-departments"
                             value={stage.assignedDepartment}
-                            onChange={e => updateStage(index, { assignedDepartment: e.target.value, assignedStaffId: undefined })}
+                            onChange={e => {
+                              const nextDept = e.target.value;
+                              const currentAssignee = staff.find(u => u.id === stage.assignedStaffId);
+                              const keepAssignee = currentAssignee && sameText(currentAssignee.department, nextDept);
+                              updateStage(index, {
+                                assignedDepartment: nextDept,
+                                assignedStaffId: keepAssignee ? stage.assignedStaffId : undefined
+                              });
+                            }}
                             className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] focus:bg-white"
                           />
                         </label>

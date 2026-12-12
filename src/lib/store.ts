@@ -101,6 +101,19 @@ function safeSave(key: string, value: any): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
+    if (key === STORAGE_KEYS.APPLICATIONS && Array.isArray(value)) {
+      try {
+        const compacted = (value as Application[]).map(app =>
+          app.issuedDocument?.pdfDataUrl
+            ? { ...app, issuedDocument: { ...app.issuedDocument, pdfDataUrl: undefined } }
+            : app
+        );
+        localStorage.setItem(key, JSON.stringify(compacted));
+        return;
+      } catch {
+        /* fall through to warning */
+      }
+    }
     console.error(`Error saving ${key} to storage:`, e);
     toast('warning', 'Local browser storage full', 'Large uploaded files exceeded local browser storage limits. Try deleting unused assets.');
   }
@@ -415,11 +428,42 @@ function requestCloudRefresh() {
   void hydrateFromCloud(true).then(() => drainQueuedCloudRefresh());
 }
 
+function resolveStaffMember(staffId?: string, staffName?: string): UserProfile | undefined {
+  if (staffId) {
+    const byId = state.users.find(u => u.id === staffId && u.role !== 'student');
+    if (byId) return byId;
+    const seeded = INITIAL_USERS.find(u => u.id === staffId && u.role !== 'student');
+    if (seeded) {
+      const bySeedEmail = state.users.find(
+        u => u.role !== 'student' && u.email.toLowerCase() === seeded.email.toLowerCase()
+      );
+      if (bySeedEmail) return bySeedEmail;
+      const bySeedName = state.users.find(u => u.role !== 'student' && sameText(u.name, seeded.name));
+      if (bySeedName) return bySeedName;
+    }
+  }
+  if (staffName) {
+    const byName = state.users.find(u => u.role !== 'student' && sameText(u.name, staffName));
+    if (byName) return byName;
+  }
+  return undefined;
+}
+
+function upsertLocalUserRecord(user: UserProfile) {
+  const emailLower = user.email.toLowerCase();
+  const exists = state.users.some(u => u.id === user.id || u.email.toLowerCase() === emailLower);
+  state.users = exists
+    ? state.users.map(u => (u.id === user.id || u.email.toLowerCase() === emailLower ? user : u))
+    : [...state.users, user];
+  safeSave(STORAGE_KEYS.USERS, state.users);
+}
+
 function applyCloudData(data: CloudData) {
   // Merge cloud users while preserving unsynced local changes & avatars.
   const localUserMap = new Map(state.users.map(u => [u.id, u]));
+  const localUserByEmail = new Map(state.users.map(u => [u.email.toLowerCase(), u]));
   const mergedUsers = data.users.map(cloudUser => {
-    const local = localUserMap.get(cloudUser.id);
+    const local = localUserMap.get(cloudUser.id) || localUserByEmail.get(cloudUser.email.toLowerCase());
     if (local?.avatarUrl && !cloudUser.avatarUrl) {
       return { ...cloudUser, avatarUrl: local.avatarUrl };
     }
@@ -443,7 +487,9 @@ function applyCloudData(data: CloudData) {
   state.notifications = mergeWithPendingOps('notifications', mergedNotifications, state.notifications, true);
 
   // Keep the signed-in session, but refresh the profile from cloud truth
-  const freshProfile = state.users.find(u => u.id === state.currentUser.id);
+  const freshProfile =
+    state.users.find(u => u.id === state.currentUser.id) ||
+    state.users.find(u => u.email.toLowerCase() === state.currentUser.email.toLowerCase());
   if (freshProfile) {
     state.currentUser = freshProfile;
     if (freshProfile.active === false) {
@@ -615,16 +661,30 @@ export const ApplyEaseStore = {
 
     if (cloud.enabled) {
       try {
-        const cloudUser = await cloud.authenticate(cleanEmail, cleanPassword);
-        if (cloudUser) {
-          this.login(cloudUser);
+        if (!cloudSyncStarted) {
+          try {
+            await seedIfEmpty();
+          } catch {
+            /* ignore if offline or schema incomplete */
+          }
+        }
+        const authResult = await cloud.authenticateDetailed(cleanEmail, cleanPassword);
+        if (authResult.status === 'ok') {
+          upsertLocalUserRecord(authResult.user);
+          this.login(authResult.user);
           return { ok: true };
         }
-        // Cloud says no — allow a locally-provisioned account to self-heal into the cloud.
+        if (authResult.status === 'inactive') {
+          return { ok: false, error: 'This account has been deactivated. Please contact the administrator.' };
+        }
+        if (authResult.status === 'invalid_password') {
+          return { ok: false, error: 'Incorrect email or password. Please check your credentials and try again.' };
+        }
+        // Only when the email does not exist in cloud yet, allow a locally-provisioned account to self-heal.
         const localMatch = state.users.find(u => u.email.toLowerCase() === cleanEmail);
-        if (localMatch && localMatch.active && (localMatch.password || '123') === cleanPassword) {
+        if (localMatch && localMatch.active && (localMatch.password || '123').trim() === cleanPassword) {
           markSelfPush();
-          cloud.pushUsers([localMatch]);
+          void cloud.pushUsers([localMatch]);
           this.login(localMatch);
           return { ok: true };
         }
@@ -1037,14 +1097,15 @@ export const ApplyEaseStore = {
       const isFirst = idx === 0;
       const startedAt = isFirst ? nowIso : undefined;
       const deadline = isFirst ? addBusinessHours(now, stg.slaHours).toISOString() : undefined;
+      const resolvedStaff = resolveStaffMember(stg.assignedStaffId);
 
       return {
         stageId: stg.id,
         name: stg.name,
         assignedDepartment: stg.assignedDepartment,
         assignedRole: stg.assignedRole,
-        assignedStaffId: stg.assignedStaffId,
-        assignedStaffName: state.users.find(u => u.id === stg.assignedStaffId)?.name,
+        assignedStaffId: resolvedStaff?.id ?? stg.assignedStaffId,
+        assignedStaffName: resolvedStaff?.name,
         status: isFirst ? ('in_progress' as const) : ('pending' as const),
         startedAt,
         deadline,
@@ -1707,7 +1768,7 @@ export const ApplyEaseStore = {
     syncApplicationType(typeId);
 
     // Propagate updated stage routing / assignees to uncompleted stages of open
-    // applications of this type so newly assigned officers (e.g. a new Warden)
+    // applications of this type so newly assigned officers (e.g. a Faculty Advisor or Warden)
     // immediately receive pending/in-progress stages without altering completed history.
     const stageById = new Map(workflow.stages.map(s => [s.id, s]));
     const updatedOpenApps: Application[] = [];
@@ -1718,26 +1779,31 @@ export const ApplyEaseStore = {
       if (['completed', 'rejected', 'cancelled', 'draft'].includes(app.status)) return app;
 
       let changed = false;
-      const nextStageInstances = app.stageInstances.map((inst, idx) => {
+      const mappedStages = app.stageInstances.map((inst, idx) => {
         if (inst.status === 'completed' || inst.status === 'rejected') return inst;
         const wfStage = stageById.get(inst.stageId) || workflow.stages[idx];
         if (!wfStage) return inst;
 
-        const nextStaffName = state.users.find(u => u.id === wfStage.assignedStaffId)?.name;
-        const assigneeChanged =
-          inst.assignedStaffId !== wfStage.assignedStaffId ||
+        const resolvedStaff = resolveStaffMember(wfStage.assignedStaffId);
+        const nextStaffId = resolvedStaff?.id ?? wfStage.assignedStaffId;
+        const nextStaffName = resolvedStaff?.name;
+        const stageChanged =
+          inst.stageId !== wfStage.id ||
+          inst.assignedStaffId !== nextStaffId ||
+          inst.assignedStaffName !== nextStaffName ||
           inst.assignedDepartment !== wfStage.assignedDepartment ||
           inst.assignedRole !== wfStage.assignedRole ||
           inst.requiresSignature !== wfStage.requiresSignature ||
           inst.requiresStamp !== wfStage.requiresStamp ||
+          inst.slaHours !== wfStage.slaHours ||
           inst.name !== wfStage.name;
 
-        if (!assigneeChanged) return inst;
+        if (!stageChanged) return inst;
         changed = true;
 
-        if (idx === app.currentStageIndex && wfStage.assignedStaffId && wfStage.assignedStaffId !== inst.assignedStaffId) {
+        if (idx === app.currentStageIndex && nextStaffId && nextStaffId !== inst.assignedStaffId) {
           newlyNotified.push({
-            userId: wfStage.assignedStaffId,
+            userId: nextStaffId,
             appRef: app.referenceNumber,
             title: app.applicationTypeTitle,
             stageName: wfStage.name
@@ -1746,29 +1812,57 @@ export const ApplyEaseStore = {
 
         return {
           ...inst,
+          stageId: wfStage.id,
           name: wfStage.name,
           assignedDepartment: wfStage.assignedDepartment,
           assignedRole: wfStage.assignedRole,
-          assignedStaffId: wfStage.assignedStaffId,
+          assignedStaffId: nextStaffId,
           assignedStaffName: nextStaffName,
+          slaHours: wfStage.slaHours,
           requiresSignature: wfStage.requiresSignature,
           requiresStamp: wfStage.requiresStamp
         };
       });
 
+      const representedIds = new Set(mappedStages.map(s => s.stageId));
+      const appendedStages = workflow.stages
+        .slice(mappedStages.length)
+        .filter(wfStage => !representedIds.has(wfStage.id))
+        .map(wfStage => {
+          const resolvedStaff = resolveStaffMember(wfStage.assignedStaffId);
+          return {
+            stageId: wfStage.id,
+            name: wfStage.name,
+            assignedDepartment: wfStage.assignedDepartment,
+            assignedRole: wfStage.assignedRole,
+            assignedStaffId: resolvedStaff?.id ?? wfStage.assignedStaffId,
+            assignedStaffName: resolvedStaff?.name,
+            status: 'pending' as const,
+            warningCount: 0,
+            slaHours: wfStage.slaHours,
+            requiresSignature: wfStage.requiresSignature,
+            requiresStamp: wfStage.requiresStamp
+          };
+        });
+
+      if (appendedStages.length > 0) changed = true;
       if (!changed) return app;
 
+      const nextStageInstances = [...mappedStages, ...appendedStages];
       const activeStage = nextStageInstances[app.currentStageIndex];
       const nextStatus =
         app.status === 'awaiting_student_action' || app.status === 'awaiting_payment' || app.status === 'overdue'
           ? app.status
           : activeStage?.requiresSignature
             ? 'pending_signature'
-            : 'pending_approval';
+            : app.status === 'under_verification'
+              ? 'under_verification'
+              : 'pending_approval';
 
       const updatedApp: Application = {
         ...app,
         status: nextStatus,
+        currentStageId: activeStage?.stageId ?? app.currentStageId,
         stageInstances: nextStageInstances,
         updatedAt: new Date().toISOString()
       };

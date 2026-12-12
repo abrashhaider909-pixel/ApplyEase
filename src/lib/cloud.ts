@@ -570,8 +570,17 @@ export const cloud = {
    * Authenticate against the cloud `profiles` table (table-based auth because
    * this platform intentionally supports short demo passwords like "123").
    */
-  async authenticate(email: string, password: string): Promise<UserProfile | null> {
+  async authenticateDetailed(
+    email: string,
+    password: string
+  ): Promise<
+    | { status: 'ok'; user: UserProfile }
+    | { status: 'not_found' }
+    | { status: 'inactive' }
+    | { status: 'invalid_password' }
+  > {
     const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
     const { data, error } = await db()
       .from('profiles')
       .select('*')
@@ -579,10 +588,15 @@ export const cloud = {
       .limit(1);
     if (error) throw error;
     const row = data?.[0];
-    if (!row) return null;
-    if (row.active === false) return null;
-    if ((row.password || '123') !== password) return null;
-    return mapProfile.fromRow(row);
+    if (!row) return { status: 'not_found' };
+    if (row.active === false) return { status: 'inactive' };
+    if (String(row.password ?? '123').trim() !== cleanPassword) return { status: 'invalid_password' };
+    return { status: 'ok', user: mapProfile.fromRow(row) };
+  },
+
+  async authenticate(email: string, password: string): Promise<UserProfile | null> {
+    const res = await this.authenticateDetailed(email, password);
+    return res.status === 'ok' ? res.user : null;
   }
 };
 

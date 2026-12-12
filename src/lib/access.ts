@@ -68,32 +68,52 @@ export function canApplySignature(user: UserProfile | null | undefined, departme
  */
 export function canSignStage(
   user: UserProfile | null | undefined,
-  stage: { assignedDepartment?: string; assignedStaffId?: string } | null | undefined
+  stage: { assignedDepartment?: string; assignedStaffId?: string; assignedStaffName?: string } | null | undefined
 ): boolean {
   if (!user || !stage) return false;
   if (user.role === 'admin') return false;
   if (canApplySignature(user, stage.assignedDepartment || '')) return true;
-  return Boolean(stage.assignedStaffId && stage.assignedStaffId === user.id && user.role === 'staff');
+  if (user.role !== 'staff') return false;
+  if (stage.assignedStaffId && stage.assignedStaffId === user.id) return true;
+  return Boolean(stage.assignedStaffName && sameText(stage.assignedStaffName, user.name));
 }
 
 /**
- * Signature assets usable by this officer: active, from their department, and
- * matching their name (a head never signs with a colleague's signature).
+ * Signature assets usable by this officer: active, matching their name, and
+ * scoped to their department or the explicitly assigned stage department.
  */
-export function availableSignatures(user: UserProfile | null | undefined, assets: SignatureAsset[]): SignatureAsset[] {
-  if (!user || !canApplySignature(user, user.department)) return [];
+export function availableSignatures(
+  user: UserProfile | null | undefined,
+  assets: SignatureAsset[],
+  stage?: { assignedDepartment?: string; assignedStaffId?: string; assignedStaffName?: string } | null
+): SignatureAsset[] {
+  if (!user || user.role !== 'staff') return [];
+  const allowed = stage ? canSignStage(user, stage) : canApplySignature(user, user.department);
+  if (!allowed) return [];
   return assets.filter(
     asset =>
       asset.active &&
-      sameText(asset.department, user.department) &&
-      sameText(asset.ownerName, user.name)
+      sameText(asset.ownerName, user.name) &&
+      (sameText(asset.department, user.department) ||
+        (Boolean(stage?.assignedDepartment) && sameText(asset.department, stage?.assignedDepartment)))
   );
 }
 
 /** Department seals usable by this officer. */
-export function availableStamps(user: UserProfile | null | undefined, stamps: StampAsset[]): StampAsset[] {
-  if (!user || !canApplySignature(user, user.department)) return [];
-  return stamps.filter(stamp => stamp.active && sameText(stamp.department, user.department));
+export function availableStamps(
+  user: UserProfile | null | undefined,
+  stamps: StampAsset[],
+  stage?: { assignedDepartment?: string; assignedStaffId?: string; assignedStaffName?: string } | null
+): StampAsset[] {
+  if (!user || user.role !== 'staff') return [];
+  const allowed = stage ? canSignStage(user, stage) : canApplySignature(user, user.department);
+  if (!allowed) return [];
+  return stamps.filter(
+    stamp =>
+      stamp.active &&
+      (sameText(stamp.department, user.department) ||
+        (Boolean(stage?.assignedDepartment) && sameText(stamp.department, stage?.assignedDepartment)))
+  );
 }
 
 /** Who may act on a live stage: the assignee, or their department's officers. */
@@ -103,5 +123,6 @@ export function canWorkStage(user: UserProfile | null | undefined, application: 
   const stage = application.stageInstances[application.currentStageIndex];
   if (!stage) return false;
   if (stage.assignedStaffId && stage.assignedStaffId === user.id) return true;
+  if (user.role === 'staff' && stage.assignedStaffName && sameText(stage.assignedStaffName, user.name)) return true;
   return sameText(stage.assignedDepartment, user.department);
 }
