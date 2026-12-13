@@ -363,11 +363,12 @@ function trackCloudDelete(table: CloudTableName, id: string, deletePromise: Prom
   });
 }
 
-async function flushPendingCloudOps(): Promise<void> {
+async function flushPendingCloudOps(deferAuditLogs = false): Promise<void> {
   if (!cloud.enabled || pendingCloudOps.length === 0) return;
   const snapshot = [...pendingCloudOps];
 
   for (const item of snapshot) {
+    if (deferAuditLogs && item.table === 'audit_logs') continue;
     let ok = true;
     if (item.op === 'delete') {
       if (item.table === 'profiles') ok = await cloud.deleteUser(item.id);
@@ -392,7 +393,7 @@ async function flushPendingCloudOps(): Promise<void> {
         if (st) ok = await cloud.pushStamp(st);
       } else if (item.table === 'audit_logs') {
         const l = state.auditLogs.find((x) => x.id === item.id);
-        if (l) ok = await cloud.pushAuditLog(l);
+        ok = l ? await cloud.pushAuditLog(l) : false;
       } else if (item.table === 'notifications') {
         const n = state.notifications.find((x) => x.id === item.id);
         if (n) ok = await cloud.pushNotification(n);
@@ -568,7 +569,7 @@ async function hydrateFromCloud(silent = false): Promise<boolean> {
   }
   try {
     const seeded = await seedIfEmpty();
-    await flushPendingCloudOps();
+    await flushPendingCloudOps(true);
     const data = await pullAll();
     // Existing Supabase projects can have profiles but an empty or partially
     // populated applications table. Preserve locally cached records in that
@@ -598,6 +599,7 @@ async function hydrateFromCloud(silent = false): Promise<boolean> {
       }
     }
     applyCloudData(data);
+    await flushPendingCloudOps();
     state.cloudStatus = 'online';
     state.cloudIssue = 'none';
     isPulling = false;
