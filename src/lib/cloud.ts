@@ -71,6 +71,20 @@ export function setCloudSuccessHandler(handler: () => void) {
   onCloudSuccess = handler;
 }
 
+const confirmedProfileIds = new Set<string>();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const AUDIT_ACTOR_FOREIGN_KEY = 'audit_logs_actor_id_fkey';
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' &&
+    (confirmedProfileIds.has(value.toLowerCase()) || UUID_PATTERN.test(value));
+}
+
+function rememberConfirmedProfileId(id: unknown) {
+  if (!isUuid(id)) return;
+  confirmedProfileIds.add(id.toLowerCase());
+}
+
 function reportError(context: string, error: { message?: string } | null) {
   const message = `${context}${error?.message ? `: ${error.message}` : ''}`;
   console.warn(`[ApplyEase Cloud] ${message}`);
@@ -251,7 +265,7 @@ const mapAuditLog = {
   toRow: (l: AuditLog): Row => ({
     id: l.id,
     timestamp: l.timestamp,
-    actor_id: l.actorId === 'system' ? null : l.actorId,
+    actor_id: l.actorId === 'system' || !isUuid(l.actorId) ? null : l.actorId,
     actor_name: l.actorName,
     actor_role: l.actorRole,
     action: l.action,
@@ -332,6 +346,7 @@ export async function pullAll(): Promise<CloudData> {
       fetchTable('audit_logs', 'timestamp', false, mapAuditLog.fromRow),
       fetchTable('notifications', 'created_at', false, mapNotification.fromRow)
     ]);
+  users.forEach(user => rememberConfirmedProfileId(user.id));
   return { users, applicationTypes, applications, signatures, stamps, auditLogs, notifications };
 }
 
@@ -401,10 +416,19 @@ async function requestUserAdminApi(payload: Record<string, unknown>): Promise<Ro
   return body;
 }
 
-async function updateProfilesThroughAdminApi(users: UserProfile[]): Promise<boolean> {
+async function updateProfilesThroughAdminApi(
+  users: UserProfile[]
+): Promise<boolean> {
   const results = await Promise.all(users.map(async (profile) => {
     try {
-      await requestUserAdminApi({ action: 'update', id: profile.id, profile });
+      const result = await requestUserAdminApi({ action: 'update', id: profile.id, profile });
+      if (
+        isUuid(profile.id) &&
+        isUuid(result.profile?.id) &&
+        result.profile.id.toLowerCase() === profile.id.toLowerCase()
+      ) {
+        rememberConfirmedProfileId(result.profile.id);
+      }
       return true;
     } catch (error: any) {
       reportError('Failed to sync profile', { message: error?.message || 'Account service failed' });
@@ -412,6 +436,60 @@ async function updateProfilesThroughAdminApi(users: UserProfile[]): Promise<bool
     }
   }));
   if (results.every(Boolean)) onCloudSuccess?.();
+  return results.every(Boolean);
+}
+
+function isExactAuditActorForeignKeyError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as {
+    constraint?: unknown;
+    constraint_name?: unknown;
+    message?: unknown;
+    details?: unknown;
+  };
+  if (
+    candidate.constraint === AUDIT_ACTOR_FOREIGN_KEY ||
+    candidate.constraint_name === AUDIT_ACTOR_FOREIGN_KEY
+  ) {
+    return true;
+  }
+  const exactName = new RegExp(`(^|[^A-Za-z0-9_])${AUDIT_ACTOR_FOREIGN_KEY}([^A-Za-z0-9_]|$)`, 'i');
+  return [candidate.message, candidate.details].some(
+    value => typeof value === 'string' && exactName.test(value)
+  );
+}
+
+async function upsertAuditLog(log: AuditLog): Promise<boolean> {
+  const actorId = log.actorId;
+  const row = mapAuditLog.toRow(log);
+  try {
+    const { error } = await db().from('audit_logs').upsert([row], { onConflict: 'id' });
+    if (error) {
+      if (isUuid(actorId) && isExactAuditActorForeignKeyError(error)) {
+        const retry = await db()
+          .from('audit_logs')
+          .upsert([{ ...row, actor_id: null }], { onConflict: 'id' });
+        if (retry.error) {
+          reportError('Failed to sync audit_logs', retry.error);
+          return false;
+        }
+        console.warn('[ApplyEase Cloud] Saved an audit log without its actor after the exact actor foreign-key constraint failed.');
+        onCloudSuccess?.();
+        return true;
+      }
+      reportError('Failed to sync audit_logs', error);
+      return false;
+    }
+    onCloudSuccess?.();
+    return true;
+  } catch (error: any) {
+    reportError('Failed to sync audit_logs', { message: error?.message || 'Network error' });
+    return false;
+  }
+}
+
+async function upsertAuditLogs(logs: AuditLog[]): Promise<boolean> {
+  const results = await Promise.all(logs.map(log => upsertAuditLog(log)));
   return results.every(Boolean);
 }
 
@@ -431,16 +509,16 @@ async function deleteRow(table: string, id: string): Promise<boolean> {
 }
 
 export async function pushAll(data: CloudData): Promise<boolean> {
+  const profilesOk = await updateProfilesThroughAdminApi(data.users);
   const results = await Promise.all([
-    updateProfilesThroughAdminApi(data.users),
     upsertMany('application_types', data.applicationTypes.map(mapApplicationType.toRow)),
     upsertMany('applications', data.applications.map(mapApplication.toRow)),
     upsertMany('signature_assets', data.signatures.map(mapSignature.toRow)),
     upsertMany('stamp_assets', data.stamps.map(mapStamp.toRow)),
-    upsertMany('audit_logs', data.auditLogs.map(mapAuditLog.toRow)),
+    upsertAuditLogs(data.auditLogs),
     upsertMany('notifications', data.notifications.map(mapNotification.toRow))
   ]);
-  return results.every(Boolean);
+  return profilesOk && results.every(Boolean);
 }
 
 /**
@@ -495,7 +573,15 @@ export const cloud = {
     if (!sessionData.session?.user.id) return null;
     const { data, error } = await db().rpc('applyease_current_profile');
     if (error) throw error;
-    if (!data || data.active === false || data.deleted_at) return null;
+    if (
+      !data ||
+      !isUuid(data.id) ||
+      !isUuid(sessionData.session.user.id) ||
+      data.id.toLowerCase() !== sessionData.session.user.id.toLowerCase() ||
+      data.active === false ||
+      data.deleted_at
+    ) return null;
+    rememberConfirmedProfileId(data.id);
     return mapProfile.fromRow(data);
   },
   async signOut(): Promise<void> {
@@ -529,7 +615,7 @@ export const cloud = {
   pushStamp: (stamp: StampAsset) => upsertMany('stamp_assets', [mapStamp.toRow(stamp)]),
   deleteStamp: (id: string) => deleteRow('stamp_assets', id),
 
-  pushAuditLog: (log: AuditLog) => upsertMany('audit_logs', [mapAuditLog.toRow(log)]),
+  pushAuditLog: (log: AuditLog) => upsertAuditLog(log),
 
   pushNotification: (n: NotificationItem) => upsertMany('notifications', [mapNotification.toRow(n)]),
   pushNotifications: (items: NotificationItem[]) =>
@@ -568,6 +654,15 @@ export const cloud = {
       await db().auth.signOut();
       return { status: row ? 'inactive' : 'not_found' };
     }
+    if (
+      !isUuid(row.id) ||
+      !isUuid(authData.user.id) ||
+      row.id.toLowerCase() !== authData.user.id.toLowerCase()
+    ) {
+      await db().auth.signOut();
+      return { status: 'not_found' };
+    }
+    rememberConfirmedProfileId(row.id);
     return { status: 'ok', user: mapProfile.fromRow(row) };
   },
 
