@@ -97,6 +97,12 @@ function safeLoad<T>(key: string, defaultValue: T): T {
   }
 }
 
+function withoutLegacyPassword(user: UserProfile): UserProfile {
+  const clean = { ...user } as UserProfile & { password?: string };
+  delete clean.password;
+  return clean;
+}
+
 function safeSave(key: string, value: any): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -167,9 +173,12 @@ function notifyListeners() {
   listeners.forEach(fn => fn());
 }
 
-const restoredUsers = safeLoad<UserProfile[]>(STORAGE_KEYS.USERS, INITIAL_USERS);
+const restoredUsers = safeLoad<UserProfile[]>(STORAGE_KEYS.USERS, INITIAL_USERS).map(withoutLegacyPassword);
 const sessionAuthenticated = safeSessionLoad<boolean>(SESSION_KEYS.IS_AUTHENTICATED, false);
-const sessionUser = safeSessionLoad<UserProfile | null>(SESSION_KEYS.CURRENT_USER, null);
+const storedSessionUser = safeSessionLoad<UserProfile | null>(SESSION_KEYS.CURRENT_USER, null);
+const sessionUser = storedSessionUser ? withoutLegacyPassword(storedSessionUser) : null;
+safeSave(STORAGE_KEYS.USERS, restoredUsers);
+if (sessionUser) safeSessionSave(SESSION_KEYS.CURRENT_USER, sessionUser);
 const restoredAccount = sessionUser ? restoredUsers.find(user => user.id === sessionUser.id) : undefined;
 const activeSessionUser = restoredAccount ?? sessionUser ?? INITIAL_USERS[0];
 const canRestoreSession = Boolean(
@@ -564,7 +573,21 @@ async function hydrateFromCloud(silent = false): Promise<boolean> {
     // Existing Supabase projects can have profiles but an empty or partially
     // populated applications table. Preserve locally cached records in that
     // case so an already-routed task is not silently removed from staff queues.
-    const mergedApplications = mergeCloudApplications(data.applications, state.applications);
+    const remoteProfileIds = new Set(data.users.map(user => user.id));
+    const eligibleLocalApplications = state.applications.filter(app =>
+      remoteProfileIds.has(app.studentId) ||
+      (
+        state.currentUser.role === 'staff' &&
+        app.stageInstances.some(stage =>
+          stage.assignedStaffId === state.currentUser.id ||
+          (
+            !['completed', 'rejected', 'cancelled'].includes(app.status) &&
+            sameText(stage.assignedDepartment, state.currentUser.department)
+          )
+        )
+      )
+    );
+    const mergedApplications = mergeCloudApplications(data.applications, eligibleLocalApplications);
     const localOnlyApplications = mergedApplications.localOnlyApplications;
     if (localOnlyApplications.length) {
       data.applications = mergedApplications.applications;
@@ -617,12 +640,39 @@ async function ensureCloudSync(): Promise<boolean> {
     if (!warnedMissingConfig) {
       warnedMissingConfig = true;
       console.warn(
-        '[ApplyEase Cloud] No backend configured — running on local data. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.'
+        '[ApplyEase Cloud] No backend configured — secure sign-in is unavailable. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or their VITE_ equivalents).'
       );
     }
     return false;
   }
   if (cloudSyncStarted) return state.cloudStatus === 'online';
+  let profile: UserProfile | null;
+  try {
+    profile = await cloud.currentUserProfile();
+  } catch (error: any) {
+    state.cloudStatus = 'offline';
+    const message = String(error?.message || '');
+    state.cloudIssue = /could not find the table|does not exist|schema cache/i.test(message) ? 'schema' : 'network';
+    console.warn('[ApplyEase Cloud] Could not verify the signed-in profile:', message);
+    notifyListeners();
+    return false;
+  }
+  if (!profile) {
+    try {
+      await cloud.signOut();
+    } catch (error: any) {
+      console.warn('[ApplyEase Auth] Could not clear an unlinked Supabase session:', error?.message || 'request failed');
+    }
+    state.isAuthenticated = false;
+    clearSessionAuth();
+    state.cloudStatus = 'local';
+    notifyListeners();
+    toast('error', 'Account unavailable', 'This account is inactive or is not linked to an ApplyEase profile.');
+    return false;
+  }
+  state.currentUser = profile;
+  upsertLocalUserRecord(profile);
+  safeSessionSave(SESSION_KEYS.CURRENT_USER, profile);
   // Guard against repeated boot/login triggers hammering an unreachable project.
   if (Date.now() - lastHydrateAttemptAt < 3000) return false;
   lastHydrateAttemptAt = Date.now();
@@ -677,77 +727,29 @@ export const ApplyEaseStore = {
     return state;
   },
 
-  /**
-   * Cloud-aware credential verification.
-   * 1. admin@gmail.com / 123 is the master administrator account (always valid).
-   * 2. Other accounts authenticate against the Supabase `profiles` table when
-   *    the cloud is configured, with a transparent fallback to the local list.
-   */
+  /** Authenticate using Supabase Auth and load the linked ApplyEase profile. */
   async authenticate(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPassword = password.trim();
-
-    if (cleanEmail === 'admin@gmail.com') {
-      if (cleanPassword !== '123') {
-        return { ok: false, error: 'Incorrect email or password.' };
+    if (!cloud.enabled) {
+      return { ok: false, error: 'Secure sign-in is unavailable until Supabase is configured.' };
+    }
+    try {
+      const authResult = await cloud.authenticateDetailed(email, password);
+      if (authResult.status === 'ok') {
+        upsertLocalUserRecord(authResult.user);
+        this.login(authResult.user);
+        return { ok: true };
       }
-      const adminUser =
-        state.users.find(u => u.email.toLowerCase() === 'admin@gmail.com') ||
-        INITIAL_USERS.find(u => u.email.toLowerCase() === 'admin@gmail.com')!;
-      this.login(adminUser);
-      return { ok: true };
-    }
-
-    if (cloud.enabled) {
-      try {
-        if (!cloudSyncStarted) {
-          try {
-            await seedIfEmpty();
-          } catch {
-            /* ignore if offline or schema incomplete */
-          }
-        }
-        const authResult = await cloud.authenticateDetailed(cleanEmail, cleanPassword);
-        if (authResult.status === 'ok') {
-          upsertLocalUserRecord(authResult.user);
-          this.login(authResult.user);
-          return { ok: true };
-        }
-        if (authResult.status === 'inactive') {
-          return { ok: false, error: 'This account has been deactivated. Please contact the administrator.' };
-        }
-        if (authResult.status === 'invalid_password') {
-          return { ok: false, error: 'Incorrect email or password. Please check your credentials and try again.' };
-        }
-        // Only when the email does not exist in cloud yet, allow a locally-provisioned account to self-heal.
-        const localMatch = state.users.find(u => u.email.toLowerCase() === cleanEmail);
-        if (localMatch && localMatch.active && (localMatch.password || '123').trim() === cleanPassword) {
-          markSelfPush();
-          void cloud.pushUsers([localMatch]);
-          this.login(localMatch);
-          return { ok: true };
-        }
-        return { ok: false, error: 'Incorrect email or password. Please check your credentials and try again.' };
-      } catch {
-        // Cloud unreachable — fall through to the local account list below.
+      if (authResult.status === 'inactive') {
+        return { ok: false, error: 'This account has been deactivated. Please contact the administrator.' };
       }
+      if (authResult.status === 'not_found') {
+        return { ok: false, error: 'This account is inactive or is not linked to an ApplyEase profile. Contact the administrator.' };
+      }
+      return { ok: false, error: 'Incorrect email or password. Please check your credentials and try again.' };
+    } catch (error: any) {
+      console.warn('[ApplyEase Auth] Sign-in failed:', error?.message || 'Supabase Auth request failed');
+      return { ok: false, error: 'Could not reach secure sign-in. Check your connection and try again.' };
     }
-
-    const matchedUser = state.users.find(u => u.email.toLowerCase() === cleanEmail);
-    if (!matchedUser) {
-      return {
-        ok: false,
-        error: `No account found for "${email}". The administrator can provision staff and student accounts in the Admin panel.`
-      };
-    }
-    if (!matchedUser.active) {
-      return { ok: false, error: 'This account has been deactivated. Please contact the administrator.' };
-    }
-    if (cleanPassword !== (matchedUser.password || '123')) {
-      return { ok: false, error: `Incorrect password for ${matchedUser.name}.` };
-    }
-    this.login(matchedUser);
-    return { ok: true };
   },
 
   initCloudSync: ensureCloudSync,
@@ -864,9 +866,16 @@ export const ApplyEaseStore = {
   },
 
   logout() {
+    const user = state.currentUser;
     state.isAuthenticated = false;
     clearSessionAuth();
-    this.addAuditLog('USER_LOGOUT', `User ${state.currentUser.name} signed out`);
+    this.addAuditLog('USER_LOGOUT', `User ${user.name} signed out`);
+    if (cloud.enabled) {
+      void cloud.signOut().catch((error: any) => {
+        console.warn('[ApplyEase Auth] Supabase sign-out failed:', error?.message || 'request failed');
+        toast('warning', 'Sign-out issue', 'Your local session ended, but Supabase may still have an active session in this browser.');
+      });
+    }
     notifyListeners();
   },
 
@@ -878,30 +887,32 @@ export const ApplyEaseStore = {
     notifyListeners();
   },
 
-  addUser(newUser: UserProfile) {
-    state.users = [...state.users, newUser];
+  async addUser(newUser: UserProfile, password: string): Promise<UserProfile> {
+    if (!cloud.enabled) throw new Error('Connect to Supabase before provisioning an account.');
+    const createdUser = await cloud.createUser(withoutLegacyPassword(newUser), password);
+    state.users = [...state.users, createdUser];
     safeSave(STORAGE_KEYS.USERS, state.users);
-    if (cloudWritable()) {
-      markSelfPush();
-      trackCloudWrite('profiles', [newUser.id], cloud.pushUsers([newUser]));
-    }
-    this.addAuditLog('USER_CREATED', `Administrator created new account for ${newUser.name} (${newUser.email}, role: ${newUser.role})`);
+    this.addAuditLog('USER_CREATED', `Administrator created new account for ${createdUser.name} (${createdUser.email}, role: ${createdUser.role})`);
     notifyListeners();
+    return createdUser;
   },
 
-  deleteUser(userId: string) {
+  async deleteUser(userId: string): Promise<boolean> {
+    if (!cloud.enabled) throw new Error('Connect to Supabase before removing an account.');
+    const deleted = await cloud.deleteUser(userId);
+    if (!deleted) return false;
     state.users = state.users.filter(u => u.id !== userId);
     safeSave(STORAGE_KEYS.USERS, state.users);
-    if (cloudWritable()) {
-      markSelfPush();
-      trackCloudDelete('profiles', userId, cloud.deleteUser(userId));
-    }
     this.addAuditLog('USER_DELETED', `Administrator removed user ID: ${userId}`);
     notifyListeners();
+    return true;
   },
 
   /** Update an existing user's profile fields and keep linked assets/assignments synced. */
-  updateUser(userId: string, changes: Partial<UserProfile>) {
+  async updateUser(userId: string, changes: Partial<UserProfile>, newPassword?: string): Promise<void> {
+    if (newPassword && !cloud.enabled) {
+      throw new Error('Connect to Supabase to reset an account password.');
+    }
     const previousUser = state.users.find(u => u.id === userId);
     state.users = state.users.map(u => u.id === userId ? { ...u, ...changes } : u);
     const updated = state.users.find(u => u.id === userId);
@@ -978,9 +989,13 @@ export const ApplyEaseStore = {
     }
 
     // Always try to push to cloud (avatar or profile edits may have been set while offline).
+    let profileUpdate: Promise<boolean> | null = null;
     if (cloud.enabled && updated) {
       markSelfPush();
-      trackCloudWrite('profiles', [updated.id], cloud.pushUsers([updated]));
+      profileUpdate = cloud.updateUser(withoutLegacyPassword(updated), newPassword);
+      if (!newPassword) {
+        trackCloudWrite('profiles', [updated.id], profileUpdate);
+      }
       if (updatedSignatures.length > 0) {
         trackCloudWrite(
           'signature_assets',
@@ -1001,6 +1016,9 @@ export const ApplyEaseStore = {
 
     this.addAuditLog('USER_UPDATED', `Administrator updated profile for user ID: ${userId}`);
     notifyListeners();
+    if (newPassword && profileUpdate && !(await profileUpdate)) {
+      throw new Error('The profile was updated locally, but Supabase could not save the new password.');
+    }
   },
 
   addAuditLog(action: string, details: string, applicationRef?: string) {
@@ -1017,7 +1035,7 @@ export const ApplyEaseStore = {
     };
     state.auditLogs = [newLog, ...state.auditLogs];
     safeSave(STORAGE_KEYS.AUDIT_LOGS, state.auditLogs);
-    if (cloudWritable()) {
+    if (cloudWritable() && state.isAuthenticated) {
       markSelfPush();
       trackCloudWrite('audit_logs', [newLog.id], cloud.pushAuditLog(newLog));
     }
@@ -2100,12 +2118,13 @@ export const ApplyEaseStore = {
   },
 
   /**
-   * Reset data to initial seeded state (local + cloud when connected)
+   * Reset demo/workflow data without deleting Auth accounts or profiles.
    */
   resetToDefaults() {
-    // Clear only ApplyEase's own keys — the runtime Supabase credentials are a
-    // connection setting, not demo data, and must survive a data reset.
-    Object.values(STORAGE_KEYS).forEach(key => {
+    const retainedUsers = state.users.map(withoutLegacyPassword);
+    const retainedCurrentUser = withoutLegacyPassword(state.currentUser);
+    Object.entries(STORAGE_KEYS).forEach(([name, key]) => {
+      if (name === 'USERS') return;
       try {
         localStorage.removeItem(key);
       } catch {
@@ -2115,19 +2134,24 @@ export const ApplyEaseStore = {
     pendingCloudOps = [];
     state = {
       isAuthenticated: false,
-      currentUser: INITIAL_USERS[0],
-      users: INITIAL_USERS,
+      currentUser: retainedCurrentUser,
+      users: retainedUsers,
       applicationTypes: INITIAL_APPLICATION_TYPES,
-      applications: INITIAL_APPLICATIONS,
+      applications: [],
       signatures: INITIAL_SIGNATURES,
       stamps: INITIAL_STAMPS,
-      auditLogs: INITIAL_AUDIT_LOGS,
-      notifications: INITIAL_NOTIFICATIONS,
+      auditLogs: [],
+      notifications: [],
       cloudStatus: state.cloudStatus,
       cloudIssue: state.cloudIssue,
       isHydrating: false
     };
     clearSessionAuth();
+    if (cloud.enabled) {
+      void cloud.signOut().catch((error: any) => {
+        console.warn('[ApplyEase Auth] Could not clear session during reset:', error?.message || 'request failed');
+      });
+    }
     safeSave(STORAGE_KEYS.USERS, state.users);
     safeSave(STORAGE_KEYS.APPLICATION_TYPES, state.applicationTypes);
     safeSave(STORAGE_KEYS.APPLICATIONS, state.applications);
@@ -2137,24 +2161,27 @@ export const ApplyEaseStore = {
     safeSave(STORAGE_KEYS.NOTIFICATIONS, state.notifications);
     notifyListeners();
 
-    // Mirror the factory reset into the cloud database when it is connected.
+    // Keep profile/Auth records; only reset app workflows and catalog data.
     if (cloudWritable()) {
       void (async () => {
         try {
-          await wipeCloud();
-          await pushAll({
-            users: INITIAL_USERS,
+          const wiped = await wipeCloud();
+          if (!wiped) throw new Error('Some cloud records could not be cleared.');
+          const pushed = await pushAll({
+            users: [],
             applicationTypes: INITIAL_APPLICATION_TYPES,
-            applications: INITIAL_APPLICATIONS,
+            applications: [],
             signatures: INITIAL_SIGNATURES,
             stamps: INITIAL_STAMPS,
-            auditLogs: INITIAL_AUDIT_LOGS,
-            notifications: INITIAL_NOTIFICATIONS
+            auditLogs: [],
+            notifications: []
           });
+          if (!pushed) throw new Error('Some default records could not be restored.');
           markSelfPush();
-          toast('info', 'Cloud database reset', 'Supabase has been restored to the initial seeded state.');
-        } catch {
-          toast('warning', 'Cloud reset failed', 'Local data was reset, but the cloud database could not be reached.');
+          toast('info', 'Cloud data reset', 'Workflow and catalog data were reset. User accounts and profiles were preserved.');
+        } catch (error: any) {
+          console.warn('[ApplyEase Cloud] Reset did not fully complete:', error?.message || 'request failed');
+          toast('warning', 'Cloud reset failed', 'Local data was reset, but some cloud records could not be changed.');
         }
       })();
     }

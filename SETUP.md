@@ -7,7 +7,7 @@ and a full audit trail.
 
 - **Stack:** React 19 + TypeScript + Vite + Tailwind CSS 4
 - **Data:** Supabase (Postgres + Realtime), connected from configuration
-- **Deployment:** any static host — the build is a single `dist/` folder
+- **Deployment:** Vite static frontend plus the existing Node/Vercel account API
 
 The backend is deliberately invisible to end users. Students, faculty and
 administrators never see a database setting, connection screen or provider name;
@@ -31,53 +31,140 @@ never displays or pre-fills credentials, and there is no test-role switcher.
 
 The administrator provisions new accounts from **Admin → Users**.
 
-With credentials in `.env` the app reads and writes Supabase directly. Without
-them it runs entirely from browser storage — useful for a quick look, but data
-is then per-browser.
+With the public Supabase values in `.env`, the app connects to Supabase under
+RLS. Browser storage remains a workflow-data fallback, but sign-in requires a
+Supabase Auth account; there is no local-password or demo-account bypass.
 
 ---
 
-## 2. Configure the backend (operator only)
+## 2. Configure Supabase (operator only)
 
 ### Step 1 — Create the schema
 
-1. Create a project at <https://supabase.com>.
+1. Open the existing Supabase project.
 2. Open **SQL Editor → New query**.
-3. Paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and press **Run**.
+3. Paste the complete contents of [`supabase/schema.sql`](supabase/schema.sql) and run it.
+4. If the editor reports an error, resolve it before proceeding; do not run the app against a partial schema.
 
-The script is idempotent: tables, indexes, demo policies and the realtime
-publication can be re-run safely.
+The script is re-runnable. It creates the ApplyEase tables, indexes, foreign keys,
+helper functions, row-level policies, and Realtime publication membership. It
+preserves profile/application rows. **Migration note:** if an older ApplyEase
+`profiles` table has a `password` column, this script drops that column and its
+values. Those plaintext passwords cannot be migrated; users must reset their
+passwords through Supabase Auth. Before running against an existing populated
+database, confirm this is acceptable and take a database backup using
+**Database → Backups**. Do not export or retain plaintext passwords.
 
-### Step 2 — Set the credentials
+Tables created: `profiles`, `application_type_registry` (internal ID registry),
+`application_types`, `applications`, `signature_assets`, `stamp_assets`,
+`audit_logs`, and `notifications`.
 
-Copy `.env.example` to `.env`:
+### Step 2 — Configure environment variables
+
+The current local `.env` naming is supported:
 
 ```
-VITE_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_your_key"
-# Legacy anon JWT also works: VITE_SUPABASE_ANON_KEY="…"
+NEXT_PUBLIC_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_your_key"
+SUPABASE_SERVICE_ROLE_KEY="server-only-key"
 ```
 
-Restart `npm run dev`, or set the same two variables in your host's build
-environment (Vercel → Project → Settings → Environment Variables) and redeploy.
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are also accepted.
+Vite explicitly maps only the Supabase URL and publishable key into the browser
+build. `SUPABASE_SERVICE_ROLE_KEY` is read only by the server-side account API;
+never rename it with a `VITE_` or `NEXT_PUBLIC_` prefix, commit it, or put it in
+client code. The repository ignores `.env`.
 
-That is the only step. There is **no in-app connection screen**: the app connects
-on boot, seeds an empty database, and streams changes. A deployment cannot be
-"connected" by a visitor, which is what keeps the backend out of the product.
+The URL and publishable key enable browser sign-in and data access under RLS.
+The existing Node/Vercel server relays Supabase Auth and PostgREST calls through
+a same-origin endpoint to avoid browser cross-origin transport failures. It
+pins requests to the configured project, limits Auth to token/current-user/
+logout endpoints, forwards the caller's Auth JWT, and uses the configured
+publishable/anon key. Database queries continue to be enforced by the existing
+RLS policies. The relay does not use a service-role key. The server-only key is
+additionally required for **Admin → Users** account
+creation, updates, password resets, and removal. In development, the Express
+server reads `.env`. On Vercel, add the server-only key as a protected Function
+environment variable and add the public values as build environment variables.
+A static-only host must also provide the existing `/api/supabase-auth` relay
+and protected `POST /api/users` server functions.
 
-Key choice: the publishable key (`sb_publishable_…`) is the current format and is
-safe in client code. The legacy anon JWT still works for older projects. Never
-put a `service_role` key in `.env` — Vite would inline it into the bundle.
+To obtain the server key, open **Project Settings → API Keys** in Supabase and
+use a server-only **Secret key** (or the legacy `service_role` key). Put its
+value only in the local `.env` as `SUPABASE_SERVICE_ROLE_KEY=...` or in the
+hosting provider's server/function environment settings. Do not send it in
+chat, commit it, or add it to any `VITE_`/`NEXT_PUBLIC_` variable. The local
+`.env` currently does not have this variable configured.
 
-### Step 3 — Verify
+Configure Supabase Auth:
+
+1. In **Authentication → Sign In / Providers → Email**, make sure the Email
+   provider is enabled.
+2. In **Authentication → Settings → User Signups**, turn off **Allow new users
+   to sign up**. This prevents anonymous/public registration; administrators
+   can still create accounts through the dashboard or ApplyEase account API.
+3. Keep email/password sign-in enabled. If your project requires email
+   confirmation, configure SMTP and confirm the initial administrator account
+   before signing in.
+
+### Step 3 — Bootstrap the first administrator
+
+1. In **Authentication → Users → Add user → Create new user**, enter the
+   administrator's email and a unique password of at least 12 characters. Mark
+   the email confirmed if the dashboard offers that option (or confirm it via
+   the configured email flow).
+2. In SQL Editor, link that Auth user to an ApplyEase profile (replace the
+   placeholders with the actual administrator details):
+
+```sql
+do $$
+declare
+  v_auth_user_id uuid;
+  v_email text;
+begin
+  select id, lower(email)
+  into v_auth_user_id, v_email
+  from auth.users
+  where lower(email) = lower('admin@example.edu');
+
+  if v_auth_user_id is null then
+    raise exception 'Create the administrator in Supabase Auth before linking the profile.';
+  end if;
+
+  update public.profiles
+  set auth_user_id = v_auth_user_id,
+      role = 'admin',
+      active = true,
+      deleted_at = null
+  where lower(email) = v_email;
+
+  if not found then
+    insert into public.profiles
+      (id, auth_user_id, name, email, role, department, designation, phone, active)
+    values
+      (v_auth_user_id::text, v_auth_user_id, 'Administrator Name', v_email, 'admin',
+       'Office of the University Registrar', 'University Registrar', '', true);
+  end if;
+end $$;
+```
+
+This keeps an existing profile ID (and its application references) when linking
+an existing profile; otherwise it creates the initial profile.
+
+Do not use the old demo `admin@gmail.com / 123` credentials. No demo passwords
+or users are seeded. Use a unique password of at least 12 characters.
+
+### Step 4 — Verify the schema and connection
 
 ```bash
 npm run db:check
 ```
 
-Prints every table with its row count and exits non-zero if anything is missing.
-The first connection to an empty database uploads the seed dataset — accounts,
-application types, the three demo filings, signatures and seals.
+This makes read-only checks through the configured project and verifies all
+eight required tables via a minimal schema-health RPC; it does not report row
+counts or read personal records. It exits non-zero if configuration, schema, or
+connectivity is missing. `npm run db:check` cannot install the schema; run the
+SQL in Supabase SQL Editor first.
 
 ---
 
@@ -85,15 +172,16 @@ application types, the three demo filings, signatures and seals.
 
 | Behaviour | Detail |
 |-----------|--------|
-| Write-through | Every mutation (applications, decisions, users, templates, signatures, stamps, audit logs, notifications) is upserted to Supabase. |
-| Realtime | `applications`, `notifications`, `audit_logs`, `profiles` changes from other devices arrive live. |
-| First run | An empty database is seeded with accounts, application types, the demo filings, signatures and seals. |
-| Offline | The app keeps working on local data, retries automatically, and shows one neutral message: “Working offline — changes are saved on this device.” |
-| Recovery | No manual sync buttons. The next successful request or sign-in re-establishes the connection and re-sends pending writes. |
-| Reset | **Reset Demo Data** (admin) clears local storage, and when connected wipes and reseeds the cloud tables. |
+| Authentication | Email/password authentication uses Supabase Auth. ApplyEase roles and profile data are linked by `profiles.auth_user_id`; profile passwords are never stored in the application database or browser state. |
+| Write-through | Authenticated application changes are persisted to Supabase. Account provisioning and profile changes use the server-only `/api/users` endpoint. |
+| Realtime | Supabase Realtime updates are filtered by the same RLS rules as database reads. |
+| First run | The first authenticated administrator login seeds the application-type catalog only. User accounts and demo credentials are not seeded. |
+| Offline | Existing signed-in sessions retain local browser data and queue supported writes; fresh sign-in and account provisioning require Supabase connectivity. |
+| Recovery | Pending supported writes are retried after connectivity returns. Account creation/password resets require an online server endpoint. |
+| Reset | **Reset Demo Data** resets workflow/catalog data but preserves Auth accounts and profiles. |
 
 Technical failures are logged to the browser console with an `[ApplyEase Cloud]`
-prefix — for operators, not for users.
+or `[ApplyEase Auth]` prefix. Credentials are not logged.
 
 ---
 
@@ -179,30 +267,35 @@ npm run preview   # serve the production build locally
 
 `npm run lint` runs the TypeScript check (`tsc --noEmit`).
 
-Deploy `dist/` to any static host (Vercel, Netlify, Cloudflare Pages, S3…).
-Set the two `VITE_` variables in the host's build environment — they are inlined
-at build time, so a redeploy is required after changing them.
+Build `dist/` with the public Supabase URL and publishable key set in the host's
+build environment. Changing them requires a rebuild/redeploy. Use the existing
+Node server or a serverless host that also deploys `/api/users`; the frontend
+alone is static, but secure account provisioning requires the protected server
+endpoint and `SUPABASE_SERVICE_ROLE_KEY`.
 
 ---
 
-## 7. Security notes (read before going public)
+## 7. Security notes
 
-- Authentication is **application-level**: the app reads the `profiles` table and
-  compares a demo password (default `123`) because the brief asked for short
-  credentials. This is not production-grade authentication.
-- The shipped Row Level Security policies are **permissive for the `anon` role**
-  so the app can read and write without a Supabase session. Anyone with the
-  publishable (or anon) key can therefore read the tables.
-- Those keys are designed to be public, but they are only safe when RLS policies
-  restrict what they can do.
-
-Before a real deployment:
-
-1. Move to **Supabase Auth** (`auth.users`) with email/password or SSO.
-2. Replace the open policies with per-role policies (students see only their own
-   applications; staff see only their department's queue).
-3. Store only password hashes, never plaintext.
-4. Put the app behind HTTPS and an institutional SSO gateway.
+- Sign-in is handled by Supabase Auth. ApplyEase profile rows link to Auth user
+  IDs; passwords are not stored in `profiles`, local storage, or cloud records.
+- RLS is enabled on all application tables. Anonymous users cannot query those
+  tables. Authenticated access is scoped by role, department, ownership, and
+  assignment; admin account changes go through the authenticated server API.
+- Public document verification uses a restricted RPC and returns only the
+  fields needed to verify an issued record, not full application rows or uploads.
+  The current verifier intentionally accepts a reference number, document
+  number, or verification code and returns the applicant's name, registration
+  number, department, signatory names/roles/dates, and signature images. Treat
+  those identifiers and displayed verification data as public; review this
+  disclosure with your institution before using real student records.
+- The publishable key is intentionally public. Keep the service-role key only
+  in server environment settings; it bypasses RLS and must never be embedded in
+  Vite/client variables or shipped in `dist/`.
+- The schema removes any legacy plaintext `profiles.password` column. Existing
+  passwords are not imported into Supabase Auth; reset accounts through Auth.
+- Use HTTPS for production and review the role/department rules for your
+  institution before onboarding real records.
 
 ---
 
@@ -210,11 +303,13 @@ Before a real deployment:
 
 | Symptom | Cause / fix |
 |---------|-------------|
-| App works but data is per-browser | `.env` is missing or still has placeholders. Set the URL and publishable key, restart/rebuild. |
-| Data stops syncing, “Working offline” toast | Project paused, wrong URL, or network blocked. Check `npm run db:check`; the app keeps working locally meanwhile. |
-| `npm run db:check` reports missing tables | `supabase/schema.sql` has not been run on that project. Run it, then retry. |
-| Console shows `PGRST205` / schema cache errors | Same cause: the schema was never applied to the project the key belongs to. |
-| Login fails for a provisioned account | The account may have been created while offline; re-create it in **Users** once connected. |
+| Supabase is not configured | Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the supported `VITE_` equivalents), then restart/rebuild. Do not include secret keys in either public variable. |
+| Data stops syncing, “Working offline” toast | Check project status, URL, network, and `npm run db:check`; local workflow data remains available, but Auth needs connectivity. |
+| `npm run db:check` reports missing tables or RPC | Run the complete `supabase/schema.sql` in the SQL Editor for the project referenced by `.env`, then retry. |
+| Console shows `PGRST205` / schema-cache errors | The schema is not applied to the project selected by the configured URL, or PostgREST needs a moment to refresh. |
+| Login says account is inactive or unlinked | Create the user in Supabase Auth and link an active profile as described in Step 3; confirm the email matches. |
+| Admin → Users reports server configuration error | Configure `SUPABASE_SERVICE_ROLE_KEY` only in the Node/Vercel server environment, then restart/redeploy. Do not add a public prefix. |
+| Admin → Users returns 404 on a static host | Deploy the existing `/api/users` handler to a Node/serverless host or provide an equivalent protected endpoint. Static files alone cannot provision Auth accounts. |
 | “Awaiting Head of Department signature” on a stage you own | The stage carries a signature/seal and only the department head may approve it. Check the officer's designation and department. |
 | A HOD sees no signature in the signing dialog | No active signature is registered for them. Issue one in **Signatures** with the owner's exact name, role and department. |
 | Faculty cannot see a completed application | By design: closed records are limited to the Registrar and the student's department head. |

@@ -9,8 +9,10 @@
  *        VITE_SUPABASE_PUBLISHABLE_KEY  (sb_publishable_…)
  *        VITE_SUPABASE_ANON_KEY         (legacy eyJhbGciOi… JWT)
  *
- * The client is created lazily and cached against the active configuration, so
- * connecting or disconnecting at runtime immediately takes effect everywhere.
+ * Supabase Auth and PostgREST requests use the same-origin server relay to
+ * avoid browser cross-origin transport failures. PostgREST still enforces the
+ * user's JWT and existing RLS policies. The client is cached against the
+ * active configuration so runtime changes take effect everywhere.
  */
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
@@ -37,6 +39,55 @@ const ENV_KEY = String(
     import.meta.env.VITE_SUPABASE_ANON_KEY ??
     ''
 ).trim();
+
+function createSupabaseFetch(projectUrl: string): typeof fetch {
+  const project = new URL(projectUrl);
+  const browserFetch = globalThis.fetch.bind(globalThis);
+
+  return async (input, init) => {
+    const request = new Request(input, init);
+    const requestUrl = new URL(request.url);
+    const projectPath = project.pathname.replace(/\/+$/, '');
+    const supabasePath = requestUrl.pathname.slice(projectPath.length);
+
+    const isAuthPath = [
+      '/auth/v1/token',
+      '/auth/v1/user',
+      '/auth/v1/logout'
+    ].includes(supabasePath);
+
+    const isRestPath = supabasePath.startsWith('/rest/v1/');
+
+    if (
+      requestUrl.origin !== project.origin ||
+      !requestUrl.pathname.startsWith(`${projectPath}/`) ||
+      (!isAuthPath && !isRestPath)
+    ) {
+      return browserFetch(request);
+    }
+
+    const proxyUrl = new URL('/api/supabase-auth', window.location.origin);
+    proxyUrl.searchParams.set('path', `${supabasePath}${requestUrl.search}`);
+
+    const body =
+      request.method !== 'GET' && request.method !== 'HEAD'
+        ? await request.arrayBuffer()
+        : undefined;
+
+    const headers = new Headers(request.headers);
+    headers.delete('content-length');
+    headers.delete('host');
+
+    return browserFetch(new Request(proxyUrl, {
+      method: request.method,
+      headers,
+      body,
+      credentials: 'same-origin',
+      redirect: request.redirect,
+      signal: request.signal
+    }));
+  };
+}
 
 /** Reject the shipped placeholders and obviously malformed values. */
 function looksValid(url: string, key: string): boolean {
@@ -89,7 +140,8 @@ export function getSupabase(): SupabaseClient | null {
   if (cachedClient && cachedSignature === signature) return cachedClient;
 
   cachedClient = createClient(config.url, config.anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
+    auth: { persistSession: true, autoRefreshToken: true },
+    global: { fetch: createSupabaseFetch(config.url) }
   });
   cachedSignature = signature;
   return cachedClient;
@@ -145,22 +197,41 @@ export async function probeConnection(url: string, anonKey: string): Promise<Con
   let probe: SupabaseClient;
   try {
     probe = createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false }
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: createSupabaseFetch(url) }
     });
   } catch (error: any) {
     return { ok: false, code: 'invalid', message: error?.message || 'Could not create a Supabase client.' };
   }
 
   try {
-    const { error } = await probe.from('profiles').select('id').limit(1);
+    const { data, error } = await probe.rpc('applyease_schema_health');
     if (!error) {
-      return { ok: true, code: 'ok', message: 'Connected. The ApplyEase schema is installed and readable.' };
+      const requiredTables = [
+        'profiles',
+        'application_type_registry',
+        'application_types',
+        'applications',
+        'signature_assets',
+        'stamp_assets',
+        'audit_logs',
+        'notifications'
+      ];
+      const tables = data?.tables as Record<string, boolean> | undefined;
+      if (data?.version !== 2 || requiredTables.some(table => tables?.[table] !== true)) {
+        return {
+          ok: false,
+          code: 'missing_schema',
+          message: 'Supabase is reachable, but the ApplyEase schema is incomplete. Run supabase/schema.sql in the SQL Editor.'
+        };
+      }
+      return { ok: true, code: 'ok', message: 'Connected. The ApplyEase schema is installed.' };
     }
 
     const code = (error as any).code as string | undefined;
     const message = error.message || 'Unknown error';
 
-    if (code === '42P01' || /does not exist|schema cache|Could not find the table/i.test(message)) {
+    if (code === '42P01' || code === 'PGRST202' || code === 'PGRST205' || /does not exist|schema cache|Could not find the (table|function)/i.test(message)) {
       return {
         ok: false,
         code: 'missing_schema',

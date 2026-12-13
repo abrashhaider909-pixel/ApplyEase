@@ -3,7 +3,7 @@
  * All Supabase read/write logic lives here. The reactive store calls these
  * functions opportunistically: when Supabase is configured, every mutation is
  * written through to the cloud and remote changes are pulled back in realtime.
- * When not configured, every call is a safe no-op.
+ * Reads and writes require an authenticated Supabase session when configured.
  */
 
 import {
@@ -16,11 +16,7 @@ import {
   NotificationItem
 } from '../types';
 import {
-  INITIAL_USERS,
   INITIAL_APPLICATION_TYPES,
-  INITIAL_APPLICATIONS,
-  INITIAL_SIGNATURES,
-  INITIAL_STAMPS
 } from './constants';
 import { getSupabase, isCloudConfigured } from './supabase';
 
@@ -88,26 +84,10 @@ function reportError(context: string, error: { message?: string } | null) {
 type Row = Record<string, any>;
 
 const mapProfile = {
-  toRow: (u: UserProfile): Row => ({
-    id: u.id,
-    name: u.name,
-    email: u.email.toLowerCase(),
-    password: u.password || '123',
-    role: u.role,
-    avatar_url: u.avatarUrl ?? null,
-    registration_number: u.registrationNumber ?? null,
-    department: u.department,
-    designation: u.designation ?? null,
-    phone: u.phone,
-    semester: u.semester ?? null,
-    hostel_room: u.hostelRoom ?? null,
-    active: u.active
-  }),
   fromRow: (r: Row): UserProfile => ({
     id: r.id,
     name: r.name,
     email: r.email,
-    password: r.password,
     role: r.role,
     avatarUrl: r.avatar_url ?? undefined,
     registrationNumber: r.registration_number ?? undefined,
@@ -271,7 +251,7 @@ const mapAuditLog = {
   toRow: (l: AuditLog): Row => ({
     id: l.id,
     timestamp: l.timestamp,
-    actor_id: l.actorId,
+    actor_id: l.actorId === 'system' ? null : l.actorId,
     actor_name: l.actorName,
     actor_role: l.actorRole,
     action: l.action,
@@ -282,7 +262,7 @@ const mapAuditLog = {
   fromRow: (r: Row): AuditLog => ({
     id: r.id,
     timestamp: r.timestamp,
-    actorId: r.actor_id,
+    actorId: r.actor_id ?? 'system',
     actorName: r.actor_name,
     actorRole: r.actor_role,
     action: r.action,
@@ -319,8 +299,14 @@ const mapNotification = {
 /* Reads                                                               */
 /* ------------------------------------------------------------------ */
 
-async function fetchTable<T>(table: string, orderBy: string, ascending: boolean, map: (r: Row) => T): Promise<T[]> {
-  const { data, error } = await db().from(table).select('*').order(orderBy, { ascending });
+async function fetchTable<T>(
+  table: string,
+  orderBy: string,
+  ascending: boolean,
+  map: (r: Row) => T,
+  columns = '*'
+): Promise<T[]> {
+  const { data, error } = await db().from(table).select(columns).order(orderBy, { ascending });
   if (error) throw error;
   return (data ?? []).map(map);
 }
@@ -332,7 +318,13 @@ async function fetchTable<T>(table: string, orderBy: string, ascending: boolean,
 export async function pullAll(): Promise<CloudData> {
   const [users, applicationTypes, applications, signatures, stamps, auditLogs, notifications] =
     await Promise.all([
-      fetchTable('profiles', 'created_at', true, mapProfile.fromRow),
+      fetchTable(
+        'profiles',
+        'created_at',
+        true,
+        mapProfile.fromRow,
+        'id,name,email,role,avatar_url,registration_number,department,designation,phone,semester,hostel_room,active,deleted_at,created_at'
+      ),
       fetchTable('application_types', 'title', true, mapApplicationType.fromRow),
       fetchTable('applications', 'created_at', false, mapApplication.fromRow),
       fetchTable('signature_assets', 'created_at', false, mapSignature.fromRow),
@@ -347,96 +339,20 @@ export async function pullAll(): Promise<CloudData> {
 export async function lookupIssuedApplication(verificationCode: string): Promise<Application | null> {
   if (!verificationCode.trim() || !isCloudConfigured()) return null;
   const query = verificationCode.trim().toUpperCase();
-  const client = db();
-  const { data: referenceData, error: referenceError } = await client
-    .from('applications')
-    .select('*')
-    .eq('reference_number', query)
-    .eq('status', 'completed')
-    .not('issued_document', 'is', null)
-    .maybeSingle();
-  if (referenceError) throw referenceError;
-  if (referenceData) return mapApplication.fromRow(referenceData);
-
-  const { data, error } = await client
-    .from('applications')
-    .select('*')
-    .contains('issued_document', { verificationCode: query })
-    .eq('status', 'completed')
-    .maybeSingle();
+  const { data, error } = await db().rpc('applyease_lookup_document', { p_code: query });
   if (error) throw error;
-  if (data) return mapApplication.fromRow(data);
-
-  const { data: documentData, error: documentError } = await client
-    .from('applications')
-    .select('*')
-    .contains('issued_document', { documentNumber: query })
-    .eq('status', 'completed')
-    .maybeSingle();
-  if (documentError) throw documentError;
-  return documentData ? mapApplication.fromRow(documentData) : null;
+  return data ? mapApplication.fromRow(data) : null;
 }
 
 /**
- * First-run convenience: when the cloud database is completely empty, upload
- * the built-in seed dataset so a fresh Supabase project is instantly usable.
- * Returns true when seeding happened.
+ * First-run convenience: when the cloud catalog is empty, upload only the
+ * built-in application types. Auth users and demo records are never seeded.
  */
 export async function seedIfEmpty(): Promise<boolean> {
-  const [profilesRes, typesRes, sigsRes, stampsRes] = await Promise.all([
-    db().from('profiles').select('id', { count: 'exact', head: true }),
-    db().from('application_types').select('id', { count: 'exact', head: true }),
-    db().from('signature_assets').select('id', { count: 'exact', head: true }),
-    db().from('stamp_assets').select('id', { count: 'exact', head: true })
-  ]);
-  if (profilesRes.error) throw profilesRes.error;
+  const typesRes = await db().from('application_types').select('id', { count: 'exact', head: true });
   if (typesRes.error) throw typesRes.error;
-  if (sigsRes.error) throw sigsRes.error;
-  if (stampsRes.error) throw stampsRes.error;
-
-  const emptyProfiles = (profilesRes.count ?? 0) === 0;
-  const emptyTypes = (typesRes.count ?? 0) === 0;
-  const emptySigs = (sigsRes.count ?? 0) === 0;
-  const emptyStamps = (stampsRes.count ?? 0) === 0;
-
-  if (!emptyProfiles && !emptyTypes && !emptySigs && !emptyStamps) {
-    return false;
-  }
-
-  const writeResults: boolean[] = [];
-  if (emptyProfiles) {
-    writeResults.push(await upsertProfilesSafe(INITIAL_USERS));
-    writeResults.push(await upsertMany('applications', INITIAL_APPLICATIONS.map(mapApplication.toRow)));
-    writeResults.push(
-      await upsertMany('audit_logs', [
-        mapAuditLog.toRow({
-          id: `audit-seed-${Date.now()}`,
-          timestamp: new Date().toISOString(),
-          actorId: 'system',
-          actorName: 'ApplyEase Platform',
-          actorRole: 'system',
-          action: 'DATABASE_SEEDED',
-          details: 'Initial platform data (accounts, application types, signature & stamp registry) uploaded to Supabase.'
-        })
-      ])
-    );
-  }
-  if (emptyTypes) {
-    writeResults.push(
-      await upsertMany('application_types', INITIAL_APPLICATION_TYPES.map(mapApplicationType.toRow))
-    );
-  }
-  if (emptySigs) {
-    writeResults.push(
-      await upsertMany('signature_assets', INITIAL_SIGNATURES.map(mapSignature.toRow))
-    );
-  }
-  if (emptyStamps) {
-    writeResults.push(
-      await upsertMany('stamp_assets', INITIAL_STAMPS.map(mapStamp.toRow))
-    );
-  }
-  return writeResults.length > 0 && writeResults.every(Boolean);
+  if ((typesRes.count ?? 0) !== 0) return false;
+  return upsertMany('application_types', INITIAL_APPLICATION_TYPES.map(mapApplicationType.toRow));
 }
 
 /* ------------------------------------------------------------------ */
@@ -459,45 +375,44 @@ async function upsertMany(table: string, rows: Row[]): Promise<boolean> {
   }
 }
 
-async function upsertProfilesSafe(users: UserProfile[]): Promise<boolean> {
-  if (users.length === 0) return true;
-  try {
-    const rows = users.map(mapProfile.toRow);
-    const { error } = await db().from('profiles').upsert(rows, { onConflict: 'id' });
-    if (!error) {
-      onCloudSuccess?.();
-      return true;
-    }
+async function requestUserAdminApi(payload: Record<string, unknown>): Promise<Row> {
+  const { data, error } = await db().auth.getSession();
+  if (error) throw error;
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Your sign-in session has expired. Sign in again to manage accounts.');
 
-    // Handle unique email collision when local & cloud rows share an email under different IDs
-    const isEmailConflict = error.code === '23505' || /profiles_email_key|duplicate key/i.test(error.message || '');
-    if (!isEmailConflict) {
-      reportError('Failed to sync profiles', error);
+  const response = await fetch('/api/users', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+  let body: Row = {};
+  try {
+    body = await response.json() as Row;
+  } catch {
+    throw new Error(`Account service returned an invalid response (${response.status}).`);
+  }
+  if (!response.ok) {
+    throw new Error(typeof body.error === 'string' ? body.error : `Account service failed (${response.status}).`);
+  }
+  return body;
+}
+
+async function updateProfilesThroughAdminApi(users: UserProfile[]): Promise<boolean> {
+  const results = await Promise.all(users.map(async (profile) => {
+    try {
+      await requestUserAdminApi({ action: 'update', id: profile.id, profile });
+      return true;
+    } catch (error: any) {
+      reportError('Failed to sync profile', { message: error?.message || 'Account service failed' });
       return false;
     }
-
-    let allOk = true;
-    for (const row of rows) {
-      const single = await db().from('profiles').upsert([row], { onConflict: 'id' });
-      if (!single.error) continue;
-      if (single.error.code === '23505' || /profiles_email_key|duplicate key/i.test(single.error.message || '')) {
-        const { id: _ignoreId, ...fieldsWithoutId } = row;
-        const byEmail = await db().from('profiles').update(fieldsWithoutId).ilike('email', row.email);
-        if (byEmail.error) {
-          reportError('Failed to sync profiles', byEmail.error);
-          allOk = false;
-        }
-      } else {
-        reportError('Failed to sync profiles', single.error);
-        allOk = false;
-      }
-    }
-    if (allOk) onCloudSuccess?.();
-    return allOk;
-  } catch (err: any) {
-    reportError('Failed to sync profiles', { message: err?.message || 'Network error' });
-    return false;
-  }
+  }));
+  if (results.every(Boolean)) onCloudSuccess?.();
+  return results.every(Boolean);
 }
 
 async function deleteRow(table: string, id: string): Promise<boolean> {
@@ -517,7 +432,7 @@ async function deleteRow(table: string, id: string): Promise<boolean> {
 
 export async function pushAll(data: CloudData): Promise<boolean> {
   const results = await Promise.all([
-    upsertProfilesSafe(data.users),
+    updateProfilesThroughAdminApi(data.users),
     upsertMany('application_types', data.applicationTypes.map(mapApplicationType.toRow)),
     upsertMany('applications', data.applications.map(mapApplication.toRow)),
     upsertMany('signature_assets', data.signatures.map(mapSignature.toRow)),
@@ -529,8 +444,8 @@ export async function pushAll(data: CloudData): Promise<boolean> {
 }
 
 /**
- * Remove every row from every ApplyEase table (full factory reset).
- * Used exclusively by the administrator "reset to defaults" action.
+ * Remove workflow and catalog rows for the administrator reset action.
+ * Auth users and profiles are intentionally preserved.
  */
 export async function wipeCloud(): Promise<boolean> {
   const tables = [
@@ -539,8 +454,7 @@ export async function wipeCloud(): Promise<boolean> {
     'applications',
     'application_types',
     'signature_assets',
-    'stamp_assets',
-    'profiles'
+    'stamp_assets'
   ];
   let allOk = true;
   for (const table of tables) {
@@ -559,8 +473,50 @@ export const cloud = {
     return isCloudConfigured();
   },
 
-  pushUsers: (users: UserProfile[]) => upsertProfilesSafe(users),
-  deleteUser: (id: string) => deleteRow('profiles', id),
+  pushUsers: (users: UserProfile[]) => updateProfilesThroughAdminApi(users),
+  async updateUser(profile: UserProfile, password?: string): Promise<boolean> {
+    try {
+      await requestUserAdminApi({
+        action: 'update',
+        id: profile.id,
+        profile,
+        ...(password ? { password } : {})
+      });
+      onCloudSuccess?.();
+      return true;
+    } catch (error: any) {
+      reportError('Failed to update account', { message: error?.message || 'Account service failed' });
+      return false;
+    }
+  },
+  async currentUserProfile(): Promise<UserProfile | null> {
+    const { data: sessionData, error: sessionError } = await db().auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!sessionData.session?.user.id) return null;
+    const { data, error } = await db().rpc('applyease_current_profile');
+    if (error) throw error;
+    if (!data || data.active === false || data.deleted_at) return null;
+    return mapProfile.fromRow(data);
+  },
+  async signOut(): Promise<void> {
+    const { error } = await db().auth.signOut();
+    if (error) throw error;
+  },
+  async createUser(profile: UserProfile, password: string): Promise<UserProfile> {
+    const result = await requestUserAdminApi({ action: 'create', profile, password });
+    if (!result.profile) throw new Error('Account service did not return the created profile.');
+    return mapProfile.fromRow(result.profile);
+  },
+  async deleteUser(id: string): Promise<boolean> {
+    try {
+      await requestUserAdminApi({ action: 'delete', id });
+      onCloudSuccess?.();
+      return true;
+    } catch (error: any) {
+      reportError('Failed to remove account', { message: error?.message || 'Account service failed' });
+      return false;
+    }
+  },
 
   pushApplication: (app: Application) => upsertMany('applications', [mapApplication.toRow(app)]),
 
@@ -581,10 +537,7 @@ export const cloud = {
 
   pushApplications: (apps: Application[]) => upsertMany('applications', apps.map(mapApplication.toRow)),
 
-  /**
-   * Authenticate against the cloud `profiles` table (table-based auth because
-   * this platform intentionally supports short demo passwords like "123").
-   */
+  /** Authenticate with Supabase Auth, then load the matching ApplyEase profile. */
   async authenticateDetailed(
     email: string,
     password: string
@@ -594,18 +547,27 @@ export const cloud = {
     | { status: 'inactive' }
     | { status: 'invalid_password' }
   > {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPassword = password.trim();
-    const { data, error } = await db()
-      .from('profiles')
-      .select('*')
-      .ilike('email', cleanEmail)
-      .limit(1);
-    if (error) throw error;
-    const row = data?.[0];
-    if (!row) return { status: 'not_found' };
-    if (row.active === false) return { status: 'inactive' };
-    if (String(row.password ?? '123').trim() !== cleanPassword) return { status: 'invalid_password' };
+    const { data: authData, error: authError } = await db().auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password
+    });
+    if (authError) {
+      if (authError.status === 400 || authError.status === 401 || authError.code === 'invalid_credentials') {
+        return { status: 'invalid_password' };
+      }
+      throw authError;
+    }
+    if (!authData.user) return { status: 'invalid_password' };
+
+    const { data: row, error } = await db().rpc('applyease_current_profile');
+    if (error) {
+      await db().auth.signOut();
+      throw error;
+    }
+    if (!row || row.active === false || row.deleted_at) {
+      await db().auth.signOut();
+      return { status: row ? 'inactive' : 'not_found' };
+    }
     return { status: 'ok', user: mapProfile.fromRow(row) };
   },
 

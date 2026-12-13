@@ -193,7 +193,7 @@ export const UserManager: React.FC = () => {
     setEditingUser(u);
     setEditName(u.name);
     setEditEmail(u.email);
-    setEditPassword(u.password || '');
+    setEditPassword('');
     setEditDepartment(u.department || DEPARTMENTS[0]);
     setEditDesignation(u.designation || '');
     setEditRegNo(u.registrationNumber || '');
@@ -202,7 +202,7 @@ export const UserManager: React.FC = () => {
     setEditAvatarUrl(u.avatarUrl);
   };
 
-  const handleEditSave = (e: React.FormEvent) => {
+  const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
     if (!editName.trim() || !editEmail.trim()) {
@@ -218,17 +218,21 @@ export const UserManager: React.FC = () => {
       return;
     }
 
-    updateUser(editingUser.id, {
+    try {
+      await updateUser(editingUser.id, {
       name: editName.trim(),
       email: editEmail.trim().toLowerCase(),
-      password: editPassword.trim() || editingUser.password,
       department: editDepartment,
       designation: editingUser.role === 'staff' ? editDesignation.trim() || undefined : editingUser.designation,
       registrationNumber: editingUser.role === 'student' ? editRegNo.trim() || undefined : editingUser.registrationNumber,
       semester: editingUser.role === 'student' ? editSemester.trim() || undefined : editingUser.semester,
       phone: editPhone.trim() || editingUser.phone,
       avatarUrl: editAvatarUrl,
-    });
+      }, editPassword.trim() || undefined);
+    } catch (error) {
+      toast('error', 'Account update failed', error instanceof Error ? error.message : 'Could not update the account.');
+      return;
+    }
     setNotification(`Account updated for ${editName}.`);
     setTimeout(() => setNotification(null), 4000);
     setEditingUser(null);
@@ -237,7 +241,7 @@ export const UserManager: React.FC = () => {
   // Form state for creating a new user
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('Mcs2026!');
+  const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('student');
   const [newDepartment, setNewDepartment] = useState(DEPARTMENTS[0]);
   const [newRegNo, setNewRegNo] = useState('');
@@ -252,13 +256,13 @@ export const UserManager: React.FC = () => {
   const resetForm = () => {
     setNewName('');
     setNewEmail('');
-    setNewPassword('Mcs2026!');
+    setNewPassword('');
     setNewRegNo('');
     setNewDesignation('');
     setNewAvatarUrl(undefined);
   };
 
-  const handleCreateUser = (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!newName.trim() || !newEmail.trim() || !newPassword.trim()) {
@@ -271,10 +275,9 @@ export const UserManager: React.FC = () => {
     }
 
     const newUser: UserProfile = {
-      id: `user-${Date.now()}`,
+      id: '',
       name: newName.trim(),
       email: newEmail.trim().toLowerCase(),
-      password: newPassword.trim(),
       role: newRole,
       department: newDepartment,
       phone: newPhone.trim(),
@@ -289,11 +292,14 @@ export const UserManager: React.FC = () => {
       active: true,
     };
 
-    addUser(newUser);
+    try {
+      await addUser(newUser, newPassword.trim());
+    } catch (error) {
+      toast('error', 'Account creation failed', error instanceof Error ? error.message : 'Could not create the account.');
+      return;
+    }
     setIsModalOpen(false);
-    setNotification(
-      `Successfully provisioned account for ${newUser.name} (${newUser.email}). They can now log in using password "${newPassword}".`
-    );
+    setNotification(`Successfully provisioned account for ${newUser.name} (${newUser.email}).`);
     setTimeout(() => setNotification(null), 6000);
     resetForm();
   };
@@ -387,7 +393,7 @@ export const UserManager: React.FC = () => {
                 <th className="py-3 px-4">User Details</th>
                 <th className="py-3 px-4">Role</th>
                 <th className="py-3 px-4">Login Email</th>
-                <th className="py-3 px-4">Password</th>
+                <th className="py-3 px-4">Authentication</th>
                 <th className="py-3 px-4">Department</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -424,13 +430,17 @@ export const UserManager: React.FC = () => {
                         <AvatarEditPanel
                           user={u}
                           onSave={(dataUrl) => {
-                            updateUser(u.id, { avatarUrl: dataUrl });
+                            void updateUser(u.id, { avatarUrl: dataUrl }).catch(error =>
+                              toast('error', 'Profile update failed', error instanceof Error ? error.message : 'Could not update the profile.')
+                            );
                             setEditingAvatarUserId(null);
                             setNotification(`Profile photo updated for ${u.name}.`);
                             setTimeout(() => setNotification(null), 4000);
                           }}
                           onRemove={() => {
-                            updateUser(u.id, { avatarUrl: undefined });
+                            void updateUser(u.id, { avatarUrl: undefined }).catch(error =>
+                              toast('error', 'Profile update failed', error instanceof Error ? error.message : 'Could not update the profile.')
+                            );
                             setEditingAvatarUserId(null);
                           }}
                           onClose={() => setEditingAvatarUserId(null)}
@@ -462,7 +472,7 @@ export const UserManager: React.FC = () => {
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-800">{u.email}</td>
 
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
-                      <span className="bg-slate-100 px-1.5 py-0.5 rounded">{u.password || '123'}</span>
+                      <span className="bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded">Supabase Auth</span>
                     </td>
 
                     <td className="py-3 px-4 text-slate-600">{u.department}</td>
@@ -605,9 +615,11 @@ export const UserManager: React.FC = () => {
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700 block">Initial Password:</label>
                   <input
-                    type="text"
+                    type="password"
                     required
-                    placeholder="Password"
+                    minLength={12}
+                    autoComplete="new-password"
+                    placeholder="At least 12 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-mono"
@@ -745,10 +757,10 @@ export const UserManager: React.FC = () => {
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700 block">
-                    Password: <span className="font-normal text-slate-400">(leave blank to keep current)</span>
+                    New password: <span className="font-normal text-slate-400">(leave blank to keep current)</span>
                   </label>
-                  <input type="text" value={editPassword} onChange={e => setEditPassword(e.target.value)}
-                    placeholder="••••••••"
+                  <input type="password" value={editPassword} onChange={e => setEditPassword(e.target.value)}
+                    minLength={12} autoComplete="new-password" placeholder="Leave blank to keep current"
                     className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#b91c1c] font-mono" />
                 </div>
               </div>
@@ -813,13 +825,22 @@ export const UserManager: React.FC = () => {
       <ConfirmDialog
         open={Boolean(deleteTargetUser)}
         title={`Remove account for ${deleteTargetUser?.name || ''}?`}
-        description="This permanently removes the user account from this workspace and cloud database. Historical application records retain their snapshots."
+        description="This disables the account and removes its Supabase Auth login. Historical application records are preserved."
         confirmLabel="Remove Account"
         tone="danger"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteTargetUser) {
-            deleteUser(deleteTargetUser.id);
-            toast('success', 'Account removed', `${deleteTargetUser.name} has been deleted.`);
+            try {
+              const removed = await deleteUser(deleteTargetUser.id);
+              if (!removed) {
+                toast('error', 'Account removal failed', 'The account could not be removed.');
+                return;
+              }
+              toast('success', 'Account removed', `${deleteTargetUser.name} has been removed.`);
+            } catch (error) {
+              toast('error', 'Account removal failed', error instanceof Error ? error.message : 'Could not remove the account.');
+              return;
+            }
           }
           setDeleteTargetUser(null);
         }}

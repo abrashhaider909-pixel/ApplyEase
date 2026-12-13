@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import chatHandler from './api/chat.js';
+import usersHandler from './api/users.js';
+import supabaseAuthHandler from './api/supabase-auth.js';
 
 const PORT = 3000;
 const HOST = '0.0.0.0';
@@ -15,6 +17,12 @@ async function startServer() {
   // Server-side Gemini proxy endpoint (keeps API keys off the client)
   app.all('/api/chat', express.json({ limit: '1mb' }), (req, res, next) => {
     Promise.resolve(chatHandler(req, res)).catch(next);
+  });
+  app.all('/api/users', express.json({ limit: '1mb' }), (req, res, next) => {
+    Promise.resolve(usersHandler(req, res)).catch(next);
+  });
+  app.all('/api/supabase-auth', express.json({ limit: '1mb' }), (req, res, next) => {
+    Promise.resolve(supabaseAuthHandler(req, res)).catch(next);
   });
 
   if (isProd) {
